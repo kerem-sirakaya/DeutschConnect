@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
+import FeatureContent from '../components/FeatureContent.jsx';
 import { useI18n } from '../i18n/LanguageContext.jsx';
 import { localize } from '../i18n/localize.js';
 import { useAppState } from '../state/AppStateContext.jsx';
@@ -109,7 +110,7 @@ function GuestHome() {
 
 function MemberHome() {
   const { t, language } = useI18n();
-  const { user, ideas, events } = useAppState();
+  const { user, ideas, events, eventsLoad } = useAppState();
   const [now] = useState(() => new Date());
   usePageTitle(t('nav.home'));
 
@@ -153,56 +154,60 @@ function MemberHome() {
           linkTo="/events?tab=mine"
           linkLabel={myEvents.length > 3 ? `${t('common.showAll')} (${myEvents.length})` : t('common.showAll')}
         >
-          {myEvents.length > 0 ? (
-            <div className="card-list">
-              {myEvents.slice(0, 3).map((event) => (
-                <EventCard key={event.id} event={event} role={getEventRole(user, event)} ownSchoolId={user.schoolId} />
-              ))}
-            </div>
-          ) : (
-            <EmptyState
-              icon="calendar"
-              title={t('home.noEventsTitle')}
-              text={t('home.noEventsText')}
-              action={
-                <Link to="/events?tab=all" className="btn btn--secondary btn--sm">
-                  {t('quick.discover')}
-                </Link>
-              }
-            />
-          )}
+          <FeatureContent feature="events">
+            {myEvents.length > 0 ? (
+              <div className="card-list">
+                {myEvents.slice(0, 3).map((event) => (
+                  <EventCard key={event.id} event={event} role={getEventRole(user, event)} ownSchoolId={user.schoolId} />
+                ))}
+              </div>
+            ) : (
+              <EmptyState
+                icon="calendar"
+                title={t('home.noEventsTitle')}
+                text={t('home.noEventsText')}
+                action={
+                  <Link to="/events?tab=all" className="btn btn--secondary btn--sm">
+                    {t('quick.discover')}
+                  </Link>
+                }
+              />
+            )}
+          </FeatureContent>
         </Section>
 
-        <Section
-          title={t('home.forYou')}
-          icon="sparkles"
-          linkTo="/events?tab=foryou"
-          linkLabel={recommendations.length > 3 ? `${t('common.showAll')} (${recommendations.length})` : t('common.showAll')}
-        >
-          {recommendations.length > 0 ? (
-            <div className="card-list">
-              {recommendations.slice(0, 3).map((rec) => (
-                <EventCard
-                  key={rec.event.id}
-                  event={rec.event}
-                  reason={describeMatch(rec, t)}
-                  ownSchoolId={user.schoolId}
-                />
-              ))}
-            </div>
-          ) : (
-            <EmptyState
-              icon="sparkles"
-              title={t('home.noRecsTitle')}
-              text={t('home.noRecsText')}
-              action={
-                <Link to="/me/interests" className="btn btn--secondary btn--sm">
-                  {t('recommend.editInterests')}
-                </Link>
-              }
-            />
-          )}
-        </Section>
+        {eventsLoad.status === 'ready' && (
+          <Section
+            title={t('home.forYou')}
+            icon="sparkles"
+            linkTo="/events?tab=foryou"
+            linkLabel={recommendations.length > 3 ? `${t('common.showAll')} (${recommendations.length})` : t('common.showAll')}
+          >
+            {recommendations.length > 0 ? (
+              <div className="card-list">
+                {recommendations.slice(0, 3).map((rec) => (
+                  <EventCard
+                    key={rec.event.id}
+                    event={rec.event}
+                    reason={describeMatch(rec, t)}
+                    ownSchoolId={user.schoolId}
+                  />
+                ))}
+              </div>
+            ) : (
+              <EmptyState
+                icon="sparkles"
+                title={t('home.noRecsTitle')}
+                text={t('home.noRecsText')}
+                action={
+                  <Link to="/me/interests" className="btn btn--secondary btn--sm">
+                    {t('recommend.editInterests')}
+                  </Link>
+                }
+              />
+            )}
+          </Section>
+        )}
 
         <Section
           title={t(tutoringSuggestions.type === 'matches' ? 'home.tutoringMatches' : 'home.tutoringDiscover')}
@@ -232,31 +237,33 @@ function MemberHome() {
         </Section>
 
         <Section title={t('home.myProjectsIdeas')} icon="folder" linkTo="/ideas?tab=mine" linkLabel={t('common.showAll')}>
-          {myIdeas.length === 0 && (
-            <EmptyState
-              icon="lightbulb"
-              title={t('home.noProjectsIdeas')}
-              action={
-                <Link to="/ideas/new" className="btn btn--secondary btn--sm">
-                  {t('quick.newIdea')}
-                </Link>
-              }
-            />
-          )}
-
-          {myIdeas.length > 0 && (
-            <ul className="compact-list">
-              {myIdeas.slice(0, 3).map((idea) => (
-                <li key={idea.id}>
-                  <Link to={`/ideas/${idea.id}`} className="compact-row">
-                    <Icon name="lightbulb" size={18} />
-                    <span className="compact-row__title">{localize(idea.title, language)}</span>
-                    <StatusBadge type="idea" status={idea.status} />
+          <FeatureContent feature="ideas">
+            {myIdeas.length === 0 && (
+              <EmptyState
+                icon="lightbulb"
+                title={t('home.noProjectsIdeas')}
+                action={
+                  <Link to="/ideas/new" className="btn btn--secondary btn--sm">
+                    {t('quick.newIdea')}
                   </Link>
-                </li>
-              ))}
-            </ul>
-          )}
+                }
+              />
+            )}
+
+            {myIdeas.length > 0 && (
+              <ul className="compact-list">
+                {myIdeas.slice(0, 3).map((idea) => (
+                  <li key={idea.id}>
+                    <Link to={`/ideas/${idea.id}`} className="compact-row">
+                      <Icon name="lightbulb" size={18} />
+                      <span className="compact-row__title">{localize(idea.title, language)}</span>
+                      <StatusBadge type="idea" status={idea.status} />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </FeatureContent>
         </Section>
       </div>
     </div>

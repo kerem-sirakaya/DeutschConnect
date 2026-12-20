@@ -1,5 +1,6 @@
 import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes, useParams } from 'react-router';
+import FeatureContent from './components/FeatureContent.jsx';
 import AppShell from './components/layout/AppShell.jsx';
 import AdminRoute from './components/admin/AdminRoute.jsx';
 import RequireAccount from './components/RequireAccount.jsx';
@@ -81,12 +82,12 @@ export default function App() {
           {/* Bereich „Entdecken“ (Codex-Struktur): Übersicht + bestehende Events/Ideen-Routen */}
           <Route path="discover" element={<DiscoverPage />} />
 
-          <Route path="events" element={<EventsPage />} />
-          <Route path="events/:eventId" element={<EventDetailPage />} />
+          <Route path="events" element={<FeatureContent feature="events" page><EventsPage /></FeatureContent>} />
+          <Route path="events/:eventId" element={<FeatureContent feature="events" page><EventDetailPage /></FeatureContent>} />
 
-          <Route path="ideas" element={<IdeasPage />} />
-          <Route path="ideas/new" element={<NewIdeaPage />} />
-          <Route path="ideas/:ideaId" element={<IdeaDetailPage />} />
+          <Route path="ideas" element={<FeatureContent feature="ideas" page><IdeasPage /></FeatureContent>} />
+          <Route path="ideas/new" element={<FeatureContent feature="ideas" page><NewIdeaPage /></FeatureContent>} />
+          <Route path="ideas/:ideaId" element={<FeatureContent feature="ideas" page><IdeaDetailPage /></FeatureContent>} />
 
           {/* Nachhilfe-Börse (Codex-Funktion, Claude-Backend: Migration 011) */}
           <Route path="tutoring" element={<TutoringPage />} />

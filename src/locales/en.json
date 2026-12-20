@@ -381,6 +381,7 @@
     "accountSignedOut": "You are not signed in.",
     "meRow": "Account & sign-in",
     "meRowSignedIn": "Signed in",
+    "sessionLoadError": "Your sign-in status could not be checked",
     "gateLoading": "Loading your profile …",
     "gateErrorTitle": "Profile could not be loaded",
     "gateErrorText": "You can try again or sign out.",

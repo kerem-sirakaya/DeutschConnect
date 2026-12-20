@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
+import { useAccountLoad } from './useAccountLoad.js';
 import { supabase } from '../lib/supabaseClient.js';
 import {
   addSupport,
@@ -9,7 +10,7 @@ import {
   removeSupport,
 } from '../lib/ideasApi.js';
 
-const EMPTY = { userId: null, ideas: [], supported: [], counts: {}, error: null };
+const loadIdeas = (userId) => fetchIdeasState(supabase, userId);
 
 /**
  * Lädt für ein angemeldetes Konto die ECHTEN Ideen, die eigenen Unterstützungen
@@ -20,33 +21,9 @@ const EMPTY = { userId: null, ideas: [], supported: [], counts: {}, error: null 
  * Bei einem Fehler gibt es KEINEN Rückfall auf erfundene Ideen.
  */
 export function useAccountIdeas(userId) {
-  const [result, setResult] = useState(EMPTY);
-  const [reloadToken, setReloadToken] = useState(0);
+  const { result, setResult, status, reload } = useAccountLoad(userId, loadIdeas);
   const [pending, setPending] = useState({}); // { [ideaId]: true } während des Speicherns
   const [saveError, setSaveError] = useState(null); // { ideaId, key }
-
-  useEffect(() => {
-    if (!userId || !supabase) return undefined;
-    let active = true;
-    fetchIdeasState(supabase, userId)
-      .then((state) => active && setResult({ userId, ...state, error: null }))
-      .catch((error) => active && setResult({ ...EMPTY, userId, error }));
-    return () => {
-      active = false;
-    };
-  }, [userId, reloadToken]);
-
-  let status = 'idle';
-  if (userId) {
-    if (result.userId !== userId) status = 'loading';
-    else status = result.error ? 'error' : 'ready';
-  }
-
-  const reload = useCallback(() => {
-    setResult(EMPTY);
-    setSaveError(null);
-    setReloadToken((n) => n + 1);
-  }, []);
 
   /** Echten Stand neu laden, ohne Ladebildschirm. Gibt einen Fehler zurück oder null. */
   const refresh = useCallback(async () => {
@@ -69,7 +46,7 @@ export function useAccountIdeas(userId) {
 
   const toggleSupport = useCallback(
     async (ideaId) => {
-      if (!userId || pending[ideaId]) return;
+      if (status !== 'ready' || pending[ideaId]) return;
       const supported = result.supported.includes(ideaId);
       setSaveError(null);
       markPending(ideaId, true);
@@ -81,13 +58,13 @@ export function useAccountIdeas(userId) {
       if (!error && refreshError) setSaveError({ ideaId, key: ideaErrorKey(refreshError) });
       markPending(ideaId, false);
     },
-    [userId, pending, result.supported, refresh],
+    [status, userId, pending, result.supported, refresh],
   );
 
   /** Gibt { id } oder { errorKey } zurück. */
   const createIdea = useCallback(
     async (idea, schoolId) => {
-      if (!userId) return { errorKey: 'ideas.errors.generic' };
+      if (status !== 'ready') return { errorKey: 'ideas.errors.generic' };
       const { idea: created, error } = await createIdeaApi(supabase, { userId, schoolId, idea });
       if (error) return { errorKey: ideaErrorKey(error) };
       // Neue Idee sofort in die Liste übernehmen, danach echten Stand nachladen.
@@ -95,20 +72,20 @@ export function useAccountIdeas(userId) {
       await refresh();
       return { id: created.id };
     },
-    [userId, refresh],
+    [status, userId, refresh],
   );
 
   /** Gibt {} oder { errorKey } zurück. */
   const deleteIdea = useCallback(
     async (ideaId) => {
-      if (!userId) return { errorKey: 'ideas.errors.generic' };
+      if (status !== 'ready') return { errorKey: 'ideas.errors.generic' };
       markPending(ideaId, true);
       const { error } = await deleteOwnIdea(supabase, { userId, ideaId });
       await refresh();
       markPending(ideaId, false);
       return error ? { errorKey: ideaErrorKey(error) } : {};
     },
-    [userId, refresh],
+    [status, userId, refresh],
   );
 
   const ready = status === 'ready';

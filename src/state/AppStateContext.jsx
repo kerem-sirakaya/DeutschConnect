@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { useAccountEvents } from './useAccountEvents.js';
 import { useAccountIdeas } from './useAccountIdeas.js';
+import { accountMode } from './accountLoading.js';
 import { visibleToStudents } from '../lib/eventArchive.js';
 import { visibleOrOwn } from '../lib/schoolVisibility.js';
 import {
@@ -113,30 +114,10 @@ export function AppStateProvider({ children }) {
   }, [account]);
 
   // Echte Events, Ideen + eigene Anmeldungen/Unterstützungen (nur wenn angemeldet und Profil geladen)
-  const profileReady = Boolean(auth.user && auth.profile && !auth.profileLoading);
-  const accountEvents = useAccountEvents(profileReady ? auth.user.id : null);
-  const accountIdeas = useAccountIdeas(profileReady ? auth.user.id : null);
-
-  const isPreparing = (status) => status === 'loading' || status === 'idle';
-
-  let mode = GUEST_MODE;
-  let gateError = null; // { titleKey, messageKey, retry }
-  if (auth.isConfigured && auth.loading) mode = 'loading';
-  else if (auth.user) {
-    if (auth.profileLoading || account.userId !== auth.user.id) mode = 'loading';
-    else if (auth.profileError || !auth.profile) {
-      mode = 'error';
-      gateError = { titleKey: null, messageKey: null, retry: auth.reloadProfile };
-    } else if (accountEvents.status === 'error') {
-      mode = 'error';
-      gateError = { titleKey: 'auth.gateEventsErrorTitle', messageKey: 'auth.errors.eventsLoad', retry: accountEvents.reload };
-    } else if (accountIdeas.status === 'error') {
-      mode = 'error';
-      gateError = { titleKey: 'auth.gateIdeasErrorTitle', messageKey: 'auth.errors.ideasLoad', retry: accountIdeas.reload };
-    } else if (isPreparing(accountEvents.status) || isPreparing(accountIdeas.status)) mode = 'loading';
-    else mode = 'account';
-  }
+  const mode = accountMode(auth, account.userId);
   const isAccount = mode === 'account';
+  const accountEvents = useAccountEvents(isAccount ? authUserId : null);
+  const accountIdeas = useAccountIdeas(isAccount ? authUserId : null);
 
   const dispatchAccount = useCallback(
     (action) => setAccount((prev) => (prev.userId ? { ...prev, data: accountReducer(prev.data, action) } : prev)),
@@ -187,6 +168,8 @@ export function AppStateProvider({ children }) {
     return {
       mode,
       isRealAccount: true,
+      eventsLoad: { status: accountEvents.status, reload: accountEvents.reload },
+      ideasLoad: { status: accountIdeas.status, reload: accountIdeas.reload },
       user: buildAccountUser(auth.user.id, auth.profile, account.data, accountEvents.registrations, accountIdeas.supported),
       events,
       getEvent: (id) => events.find((event) => event.id === id),
@@ -214,6 +197,10 @@ export function AppStateProvider({ children }) {
     auth.profile,
     account,
     actions,
+    accountEvents.status,
+    accountEvents.reload,
+    accountIdeas.status,
+    accountIdeas.reload,
     accountEvents.events,
     accountEvents.registrations,
     accountEvents.pending,
@@ -226,14 +213,7 @@ export function AppStateProvider({ children }) {
   ]);
 
   if (mode === 'loading' || mode === 'error') {
-    return (
-      <ProfileGate
-        status={mode}
-        titleKey={gateError?.titleKey}
-        messageKey={gateError?.messageKey}
-        onRetry={gateError?.retry}
-      />
-    );
+    return <ProfileGate status={mode} />;
   }
 
   return <AppStateContext.Provider value={value}>{children}</AppStateContext.Provider>;

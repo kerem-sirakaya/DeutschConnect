@@ -1,4 +1,5 @@
 import { Link } from 'react-router';
+import FeatureContent from '../components/FeatureContent.jsx';
 import { useI18n } from '../i18n/LanguageContext.jsx';
 import { useAppState } from '../state/AppStateContext.jsx';
 import { useAuth } from '../auth/AuthContext.jsx';
@@ -34,10 +35,12 @@ export default function InterestsPage() {
           onChange={actions.toggleInterest}
           options={TOPICS.map((id) => ({ value: id, label: t(`topics.${id}`) }))}
         />
-        <p className="context-line" role="status">
-          <Icon name="sparkles" size={16} />
-          <span>{t('interests.matching', { count: matching })}</span>
-        </p>
+        <FeatureContent feature="events">
+          <p className="context-line" role="status">
+            <Icon name="sparkles" size={16} />
+            <span>{t('interests.matching', { count: matching })}</span>
+          </p>
+        </FeatureContent>
         {isRealAccount && (
           <p className="hint">
             <Icon name="check" size={14} />

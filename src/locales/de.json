@@ -381,6 +381,7 @@
     "accountSignedOut": "Du bist nicht angemeldet.",
     "meRow": "Konto & Anmeldung",
     "meRowSignedIn": "Angemeldet",
+    "sessionLoadError": "Deine Anmeldung konnte nicht geprüft werden",
     "gateLoading": "Dein Profil wird geladen …",
     "gateErrorTitle": "Profil konnte nicht geladen werden",
     "gateErrorText": "Du kannst es erneut versuchen oder dich abmelden.",

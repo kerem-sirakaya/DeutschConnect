@@ -9,6 +9,8 @@
 
 ## Prüfungen
 
+- `node --test tests/accountLoading.test.js` prüft Teilausfälle mit gemockten Anfragen. In `AppStateContext` entscheiden nur Sitzung und eigenes Profil über den Kontozugriff. Events und Ideen verwenden getrennte Instanzen von `useAccountLoad`. Abhängige Seiten oder Abschnitte mit `FeatureContent` schützen. Leere Listen und Nullwerte erst bei `ready` anzeigen. Der 30-Sekunden-Timeout verwirft verspätete Leseergebnisse und bricht keine Schreibvorgänge ab.
+
 - Abhängigkeiten bei Bedarf mit `npm ci` installieren. `npm test` führt die Node-Tests aus. Unter Windows bei blockiertem PowerShell-Skript `npm.cmd test` verwenden.
 - `node --test tests/spaRouting.test.js` prüft die Vercel-Regel, die Routendeklarationen und direkte HTTP-Aufrufe gegen Vite Preview. Der Test baut temporär mit einem fiktiven Schlüssel und führt keinen Browser-Code aus. Er prüft weder das aktive Vercel-Deployment noch eine Anmeldung.
 - Testpfade mit `new URL(..., import.meta.url)` an Node-Funktionen übergeben oder mit `fileURLToPath` konvertieren. Für Textvergleiche CRLF und LF berücksichtigen.

@@ -381,6 +381,7 @@
     "accountSignedOut": "Giriş yapmadın.",
     "meRow": "Hesap ve giriş",
     "meRowSignedIn": "Giriş yapıldı",
+    "sessionLoadError": "Oturumun kontrol edilemedi",
     "gateLoading": "Profilin yükleniyor …",
     "gateErrorTitle": "Profil yüklenemedi",
     "gateErrorText": "Tekrar deneyebilir ya da çıkış yapabilirsin.",
