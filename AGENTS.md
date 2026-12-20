@@ -1,6 +1,18 @@
-# DeutschConnect
-Cross-school collaboration platform
-# AGENTS.md – DeutschConnect
+# AGENTS.md – Connected (DeutschConnect)
+
+## Aktuelle Entwicklung und Betrieb
+
+- Vor Änderungen `git status -sb` prüfen. Auf einem eigenen Feature- oder Fix-Branch arbeiten, z. B. mit `git switch -c fix/kurzbeschreibung` vom aktuellen `main`. Änderungen per Pull Request prüfen lassen. Keine direkten Pushes auf `main`, keine Produktionsdeployments ohne Freigabe.
+- React und Vite bilden eine Single-Page-App. `src/App.jsx` enthält die React-Routen und Zugriffsschranken. Bei neuen Pfaden auch Direktaufrufe und Neuladen prüfen. `vercel.json` im Projektstamm leitet App-Pfade auf `/index.html`. `netlify.toml` gilt nur für Netlify.
+- Supabase-Zugriffe liegen in `src/lib/`. Berechtigungen müssen auch in der Datenbank durch RLS bzw. geprüfte RPCs gelten. SQL-Änderungen in `supabase/migrations/` vorbereiten. Keine Migrationen, SQL-Tests oder Datenänderungen auf Produktion ausführen.
+- **Auch `npm run dev` kann die produktive Datenbank verwenden.** Für Tests ausschließlich fiktive Fixtures und Mock-Clients verwenden. Keine echten Schülerdaten abrufen. Für manuelle Schreibtests nur eine freigegebene, getrennte Testumgebung verwenden. Keine Schlüssel oder lokalen Env-Dateien committen, protokollieren oder weitergeben.
+
+## Prüfungen
+
+- Abhängigkeiten bei Bedarf mit `npm ci` installieren. `npm test` führt die Node-Tests aus. Unter Windows bei blockiertem PowerShell-Skript `npm.cmd test` verwenden.
+- `node --test tests/spaRouting.test.js` prüft die Vercel-Regel, die Routendeklarationen und direkte HTTP-Aufrufe gegen Vite Preview. Der Test baut temporär mit einem fiktiven Schlüssel und führt keinen Browser-Code aus. Er prüft weder das aktive Vercel-Deployment noch eine Anmeldung.
+- Testpfade mit `new URL(..., import.meta.url)` an Node-Funktionen übergeben oder mit `fileURLToPath` konvertieren. Für Textvergleiche CRLF und LF berücksichtigen.
+- Für einen freigegebenen öffentlichen Build `npm run check:public` und `npm run build` verwenden. Bei fehlender Konfiguration die Prüfungen beibehalten, siehe [PUBLIC_BUILD.md](docs/PUBLIC_BUILD.md).
 
 ## Project context
 

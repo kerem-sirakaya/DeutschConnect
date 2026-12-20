@@ -1,5 +1,6 @@
 // Prüft die Admin-RPC-Wrapper mit einem NACHGEBAUTEN Supabase-Client.
 // Es wird keine echte Datenbank angesprochen. Ausführen mit: npm test
+import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -292,7 +293,7 @@ test('adminErrorKey: jeder Datenbank-Code bekommt einen eigenen Schlüssel', () 
 });
 
 test('alle Admin-Fehlerschlüssel existieren in de, tr und en', () => {
-  const root = new URL('..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
+  const root = fileURLToPath(new URL('..', import.meta.url));
   const keys = new Set([...Object.values(EXPECTED_KEYS), 'admin.errors.network', 'admin.errors.generic']);
   for (const lang of ['de', 'tr', 'en']) {
     const dict = JSON.parse(readFileSync(join(root, 'src', 'locales', `${lang}.json`), 'utf8'));

@@ -1,5 +1,6 @@
 // Prüft die automatische Archivierung von Events (Frontend-Regeln + Migration 008/009).
 // Es wird KEINE Datenbank angesprochen und KEIN SQL ausgeführt. Ausführen mit: npm test
+import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -16,7 +17,7 @@ import { mapAdminEvent } from '../src/lib/adminApi.js';
 import { countEventsByStatus, filterEvents, loadAdminEvents } from '../src/lib/adminEvents.js';
 import { getEventRole, getMyEvents } from '../src/lib/selectors.js';
 
-const root = new URL('..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
+const root = fileURLToPath(new URL('..', import.meta.url));
 const H = 60 * 60 * 1000;
 const at = (iso) => new Date(iso);
 

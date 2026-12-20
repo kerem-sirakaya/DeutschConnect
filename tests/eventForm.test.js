@@ -1,5 +1,6 @@
 // Prüft das Admin-Event-Formular: Zeitzone, Umwandlung, vollständige Felder, Prüfregeln.
 // Ausführen mit: npm test
+import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -307,7 +308,7 @@ test('Texte zu lang, Themen und Format ungültig', () => {
 // ---------------------------------------------------------------------------
 
 test('Formular-Seite: Kapazitätsfeld ist vorhanden, gebunden und steht bei Datum/Dauer', () => {
-  const root = new URL('..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
+  const root = fileURLToPath(new URL('..', import.meta.url));
   const page = readFileSync(join(root, 'src', 'pages', 'admin', 'AdminEventFormPage.jsx'), 'utf8');
   // Eingabefeld mit Bindung an values.capacity und Änderung über update('capacity', …)
   assert.match(page, /id="event-capacity"[\s\S]*?type="number"/);
@@ -324,7 +325,7 @@ test('Formular-Seite: Kapazitätsfeld ist vorhanden, gebunden und steht bei Datu
 });
 
 test('Kapazitäts-Texte existieren in de, tr und en', () => {
-  const root = new URL('..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
+  const root = fileURLToPath(new URL('..', import.meta.url));
   for (const lang of ['de', 'tr', 'en']) {
     const form = JSON.parse(readFileSync(join(root, 'src', 'locales', `${lang}.json`), 'utf8')).admin.eventForm;
     for (const key of ['capacityLabel', 'capacityHint', 'capacityPlaceholder', 'capacityHintRegistered_one', 'capacityHintRegistered_other']) {

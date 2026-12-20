@@ -1,5 +1,6 @@
 // Prüft die Aufteilung der Admin-Events in Spalten (Geplant | Abgesagt) und Zusatz-Gruppen.
 // Nachgebauter Supabase-Client, keine echte Datenbank. Ausführen mit: npm test
+import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -16,7 +17,7 @@ import {
   removeEvent,
 } from '../src/lib/adminEvents.js';
 
-const root = new URL('..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
+const root = fileURLToPath(new URL('..', import.meta.url));
 const read = (...parts) => readFileSync(join(root, ...parts), 'utf8');
 
 function fakeClient(responses = {}) {
