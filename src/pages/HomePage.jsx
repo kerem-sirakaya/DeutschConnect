@@ -20,6 +20,7 @@ import UpdatesList from '../components/UpdatesList.jsx';
 import EmptyState from '../components/EmptyState.jsx';
 import Icon from '../components/Icon.jsx';
 import { StatusBadge } from '../components/Badges.jsx';
+import TutoringStatusNotice from '../components/tutoring/TutoringStatusNotice.jsx';
 import TutoringCard from '../components/tutoring/TutoringCard.jsx';
 import { useTutoring } from '../state/TutoringContext.jsx';
 import { countOpenIncoming, matchTutoring } from '../lib/tutoring.js';
@@ -217,7 +218,9 @@ function MemberHome() {
             openTutoringRequests > 0 ? t('home.tutoringOpenRequests', { count: openTutoringRequests }) : t('common.showAll')
           }
         >
-          {tutoringSuggestions.entries.length > 0 ? (
+          {tutoring.status !== 'ready' ? (
+            <TutoringStatusNotice />
+          ) : tutoringSuggestions.entries.length > 0 ? (
             <div className="card-list">
               {tutoringSuggestions.entries.slice(0, 2).map((entry) => (
                 <TutoringCard key={entry.id} entry={entry} />
@@ -226,7 +229,7 @@ function MemberHome() {
           ) : (
             <EmptyState
               icon="lightbulb"
-              title={t(tutoring.status === 'notInstalled' ? 'tutoring.errors.notInstalled' : 'home.noTutoring')}
+              title={t('home.noTutoring')}
               action={
                 <Link to="/tutoring" className="btn btn--secondary btn--sm">
                   {t('nav.tutoring')}

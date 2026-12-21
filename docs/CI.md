@@ -43,4 +43,12 @@ npm run build
 
 Unter Windows bei gesperrtem PowerShell-Skript `npm.cmd` verwenden. Der Build prüft zusätzlich die erzeugten Dateien. Das Test-Bundle in `dist/` ist nur für die lokale Prüfung gedacht. Bei Updates die Node-Version und die auf vollständige Commit-IDs festgelegten Actions gemeinsam prüfen.
 
+### Browser-Tests
+
+`npm run test:browser` startet Playwright mit lokal installiertem Chrome. Alternativ nach `npx playwright install chromium` die Umgebungsvariable `PLAYWRIGHT_CHANNEL=chromium` setzen. Der Windows-Job führt die Browser-Tests zusätzlich zu den Node-Tests aus.
+
+Der Testserver baut im Modus `public` mit einem ungültigen Testschlüssel und eingeschalteter Registrierung für die Formularprüfung. Er liefert nur diesen Build unter `127.0.0.1:4179` aus. Die Tests in `e2e/` verwenden einen isolierten Browserkontext. Die Fixture fängt externe HTTP-Anfragen ab, schließt WebSockets und blockiert Service Worker. Die simulierten Rollen prüfen die Anzeige und die Navigation. Datenbankberechtigungen und echte Anmeldungen bleiben ungeprüft.
+
+Startseite und Login sind direkt verfügbar. Andere Seiten laden über React.lazy hinter ihren bisherigen Zugriffsschranken. Deutsch bleibt als Fallback im Startpaket. Englisch und Türkisch werden bei Bedarf geladen. Beim Größenvergleich die beiden initialen JavaScript-Dateien (App und Supabase) und gegebenenfalls das Sprachpaket addieren.
+
 Weitere Hinweise stehen in der [Build-Dokumentation](PUBLIC_BUILD.md), den [GitHub-Regeln](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets), der [Vercel-GitHub-Integration](https://vercel.com/docs/git/vercel-for-github) und der [Vercel-Dokumentation zu Umgebungsvariablen](https://vercel.com/docs/environment-variables).

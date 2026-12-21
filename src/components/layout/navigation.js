@@ -19,7 +19,7 @@ const SECTION_PREFIXES = [
   // Spiele liegen unter /community/games; /games ist nur noch eine Weiterleitung dorthin (App.jsx)
   ['community', ['/community', '/games']],
   ['chat', ['/chat']],
-  ['me', ['/me', '/about', '/login', '/register']],
+  ['me', ['/me', '/about', '/login', '/register', '/forgot-password', '/reset-password']],
 ];
 
 const matchesPrefix = (pathname, prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`);

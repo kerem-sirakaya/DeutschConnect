@@ -1,3 +1,4 @@
+import '../styles/chat.css';
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useI18n } from '../i18n/LanguageContext.jsx';

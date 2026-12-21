@@ -39,12 +39,17 @@ export default function AccentPicker() {
   }, [open]);
 
   return (
-    <div className="accent-menu" ref={wrapRef}>
+    <div
+      className="accent-menu"
+      ref={wrapRef}
+      onBlur={(event) => {
+        if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+      }}
+    >
       <button
         ref={buttonRef}
         type="button"
         className="accent-menu__button"
-        aria-haspopup="true"
         aria-expanded={open}
         aria-controls={open ? panelId : undefined}
         aria-label={t('appearance.paletteButton')}

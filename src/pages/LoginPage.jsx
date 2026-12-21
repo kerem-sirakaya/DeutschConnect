@@ -45,6 +45,7 @@ export default function LoginPage() {
   const update = (key, value) => {
     const next = { ...values, [key]: value };
     setValues(next);
+    setServerError(null);
     if (submitted) setErrors(validateLogin(next));
   };
 
@@ -69,8 +70,10 @@ export default function LoginPage() {
     navigate(safeRedirectPath(location.state?.from), { replace: true });
   };
 
+  const errorCount = Object.keys(errors).length;
   const fieldProps = (name) => ({
     'data-field': name,
+    required: true,
     'aria-invalid': errors[name] ? true : undefined,
     'aria-describedby': errors[name] ? `${name}-error` : undefined,
   });
@@ -85,6 +88,11 @@ export default function LoginPage() {
     <div className="page page--narrow">
       {header}
       <form ref={formRef} className="form card" onSubmit={handleSubmit} noValidate aria-busy={busy}>
+        {submitted && errorCount > 0 && (
+          <p className="notice notice--error" role="alert">
+            {t('auth.errorSummary', { count: errorCount })}
+          </p>
+        )}
         {passwordReset && !serverError && (
           <p className="notice notice--success" role="status">
             <Icon name="check" size={16} />

@@ -1,3 +1,4 @@
+import '../styles/chat.css';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import FeatureContent from '../components/FeatureContent.jsx';

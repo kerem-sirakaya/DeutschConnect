@@ -1,5 +1,10 @@
 {
   "common": {
+    "pageLoading": "Loading page…",
+    "pageError": "This page could not be loaded.",
+    "reload": "Reload page",
+    "languageError": "The language could not be loaded.",
+    "close": "Close",
     "back": "Back",
     "showAll": "All",
     "skipToContent": "Skip to content",
@@ -9,6 +14,7 @@
     "footerNote": "Connect/ED · cross-school collaboration"
   },
   "nav": {
+    "more": "More",
     "home": "Home",
     "events": "Events",
     "ideas": "Ideas",

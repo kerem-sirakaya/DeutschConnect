@@ -104,6 +104,7 @@ export default function RegisterPage() {
   const update = (key, value) => {
     const next = { ...values, [key]: value };
     setValues(next);
+    setServerError(null);
     if (submitted) setErrors(validateRegistration(next, schoolIds));
   };
 
@@ -130,10 +131,11 @@ export default function RegisterPage() {
   };
 
   const errorCount = Object.keys(errors).length;
-  const fieldProps = (name) => ({
+  const fieldProps = (name, hintId) => ({
     'data-field': name,
+    required: true,
     'aria-invalid': errors[name] ? true : undefined,
-    'aria-describedby': errors[name] ? `${name}-error` : undefined,
+    'aria-describedby': [hintId, errors[name] && `${name}-error`].filter(Boolean).join(' ') || undefined,
   });
   const ErrorText = ({ name }) =>
     errors[name] ? (
@@ -161,7 +163,7 @@ export default function RegisterPage() {
 
         <div className="field">
           <label htmlFor="reg-first-name">{t('auth.firstNameLabel')}</label>
-          <p className="field__hint">{t('auth.firstNameHint')}</p>
+          <p id="reg-name-hint" className="field__hint">{t('auth.firstNameHint')}</p>
           <input
             id="reg-first-name"
             type="text"
@@ -169,7 +171,7 @@ export default function RegisterPage() {
             maxLength={AUTH_LIMITS.firstNameMax}
             value={values.firstName}
             onChange={(e) => update('firstName', e.target.value)}
-            {...fieldProps('firstName')}
+            {...fieldProps('firstName', 'reg-name-hint')}
           />
           <ErrorText name="firstName" />
         </div>
@@ -189,14 +191,14 @@ export default function RegisterPage() {
 
         <div className="field">
           <label htmlFor="reg-password">{t('auth.passwordLabel')}</label>
-          <p className="field__hint">{t('auth.passwordHint', { min: AUTH_LIMITS.passwordMin })}</p>
+          <p id="reg-password-hint" className="field__hint">{t('auth.passwordHint', { min: AUTH_LIMITS.passwordMin })}</p>
           <input
             id="reg-password"
             type="password"
             autoComplete="new-password"
             value={values.password}
             onChange={(e) => update('password', e.target.value)}
-            {...fieldProps('password')}
+            {...fieldProps('password', 'reg-password-hint')}
           />
           <ErrorText name="password" />
         </div>

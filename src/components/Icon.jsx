@@ -1,5 +1,6 @@
 // Einheitliche Linien-Icons als Inline-SVG (keine zusätzliche Icon-Bibliothek nötig).
 const PATHS = {
+  menu: <path d="M3 5h18M3 12h18M3 19h18" />,
   home: (
     <>
       <path d="M3 10.5 12 3l9 7.5" />

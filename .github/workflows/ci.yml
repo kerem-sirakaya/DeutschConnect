@@ -53,3 +53,7 @@ jobs:
 
       - name: Produktionsbuild mit Testwerten
         run: npm run build
+
+      - name: Browser-Tests mit lokalen Fixtures
+        if: runner.os == 'Windows'
+        run: npm run test:browser

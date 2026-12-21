@@ -1,42 +1,44 @@
-import { lazy, Suspense } from 'react';
+import { lazy } from 'react';
 import { Navigate, Route, Routes, useParams } from 'react-router';
 import FeatureContent from './components/FeatureContent.jsx';
 import AppShell from './components/layout/AppShell.jsx';
 import AdminRoute from './components/admin/AdminRoute.jsx';
 import RequireAccount from './components/RequireAccount.jsx';
 import HomePage from './pages/HomePage.jsx';
-import EventsPage from './pages/EventsPage.jsx';
-import EventDetailPage from './pages/EventDetailPage.jsx';
-import IdeasPage from './pages/IdeasPage.jsx';
-import NewIdeaPage from './pages/NewIdeaPage.jsx';
-import IdeaDetailPage from './pages/IdeaDetailPage.jsx';
-import MePage from './pages/MePage.jsx';
-import InterestsPage from './pages/InterestsPage.jsx';
-import SettingsPage from './pages/SettingsPage.jsx';
-import AboutPage from './pages/AboutPage.jsx';
-import HelpPage from './pages/HelpPage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
-import RegisterPage from './pages/RegisterPage.jsx';
-import ForgotPasswordPage from './pages/ForgotPasswordPage.jsx';
-import ResetPasswordPage from './pages/ResetPasswordPage.jsx';
 import NotFoundPage from './pages/NotFoundPage.jsx';
-import DiscoverPage from './pages/DiscoverPage.jsx';
-import CommunityPage from './pages/CommunityPage.jsx';
-import CommunityGroupsPage from './pages/CommunityGroupsPage.jsx';
-import PeoplePage from './pages/PeoplePage.jsx';
-import PublicProfilePage from './pages/PublicProfilePage.jsx';
-import ProfileSharingPage from './pages/ProfileSharingPage.jsx';
-import TutoringPage from './pages/TutoringPage.jsx';
-import TutoringFormPage from './pages/TutoringFormPage.jsx';
-import TutoringDetailPage from './pages/TutoringDetailPage.jsx';
-import GamesPage from './pages/GamesPage.jsx';
-import SymbolPairsPage from './pages/SymbolPairsPage.jsx';
-import PaperFlightPage from './pages/PaperFlightPage.jsx';
-import BridgeRunnerPage from './pages/BridgeRunnerPage.jsx';
-import ChessPage from './pages/ChessPage.jsx';
-import ChatPage from './pages/ChatPage.jsx';
-import ChatRoomPage from './pages/ChatRoomPage.jsx';
-import ChatConversationPage from './pages/ChatConversationPage.jsx';
+
+// Nur die aufgerufene Seite laden. Die Zugriffsschranken stehen weiterhin vor den Seiten.
+const EventsPage = lazy(() => import('./pages/EventsPage.jsx'));
+const EventDetailPage = lazy(() => import('./pages/EventDetailPage.jsx'));
+const IdeasPage = lazy(() => import('./pages/IdeasPage.jsx'));
+const NewIdeaPage = lazy(() => import('./pages/NewIdeaPage.jsx'));
+const IdeaDetailPage = lazy(() => import('./pages/IdeaDetailPage.jsx'));
+const MePage = lazy(() => import('./pages/MePage.jsx'));
+const InterestsPage = lazy(() => import('./pages/InterestsPage.jsx'));
+const SettingsPage = lazy(() => import('./pages/SettingsPage.jsx'));
+const AboutPage = lazy(() => import('./pages/AboutPage.jsx'));
+const HelpPage = lazy(() => import('./pages/HelpPage.jsx'));
+const RegisterPage = lazy(() => import('./pages/RegisterPage.jsx'));
+const ForgotPasswordPage = lazy(() => import('./pages/ForgotPasswordPage.jsx'));
+const ResetPasswordPage = lazy(() => import('./pages/ResetPasswordPage.jsx'));
+const DiscoverPage = lazy(() => import('./pages/DiscoverPage.jsx'));
+const CommunityPage = lazy(() => import('./pages/CommunityPage.jsx'));
+const CommunityGroupsPage = lazy(() => import('./pages/CommunityGroupsPage.jsx'));
+const PeoplePage = lazy(() => import('./pages/PeoplePage.jsx'));
+const PublicProfilePage = lazy(() => import('./pages/PublicProfilePage.jsx'));
+const ProfileSharingPage = lazy(() => import('./pages/ProfileSharingPage.jsx'));
+const TutoringPage = lazy(() => import('./pages/TutoringPage.jsx'));
+const TutoringFormPage = lazy(() => import('./pages/TutoringFormPage.jsx'));
+const TutoringDetailPage = lazy(() => import('./pages/TutoringDetailPage.jsx'));
+const GamesPage = lazy(() => import('./pages/GamesPage.jsx'));
+const SymbolPairsPage = lazy(() => import('./pages/SymbolPairsPage.jsx'));
+const PaperFlightPage = lazy(() => import('./pages/PaperFlightPage.jsx'));
+const BridgeRunnerPage = lazy(() => import('./pages/BridgeRunnerPage.jsx'));
+const ChessPage = lazy(() => import('./pages/ChessPage.jsx'));
+const ChatPage = lazy(() => import('./pages/ChatPage.jsx'));
+const ChatRoomPage = lazy(() => import('./pages/ChatRoomPage.jsx'));
+const ChatConversationPage = lazy(() => import('./pages/ChatConversationPage.jsx'));
 
 // Admin-Bereich: wird erst heruntergeladen, wenn AdminRoute den Zugriff erlaubt (lazy loading).
 const AdminLayout = lazy(() => import('./components/admin/AdminLayout.jsx'));
@@ -104,14 +106,7 @@ export default function App() {
           <Route path="chat" element={<ChatPage />} />
           <Route path="chat/rooms/:roomId" element={<ChatRoomPage />} />
           <Route path="chat/conversations/:conversationId" element={<ChatConversationPage />} />
-          <Route
-            path="chat/moderation"
-            element={
-              <Suspense fallback={<p className="muted">…</p>}>
-                <ChatModerationPage />
-              </Suspense>
-            }
-          />
+          <Route path="chat/moderation" element={<ChatModerationPage />} />
 
           <Route path="me" element={<MePage />} />
           <Route path="me/interests" element={<InterestsPage />} />

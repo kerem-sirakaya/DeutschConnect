@@ -15,8 +15,6 @@ import './styles/layout.css';
 import './styles/components.css';
 import './styles/pages.css';
 import './styles/modules.css';
-import './styles/games.css';
-import './styles/chat.css';
 import './styles/feedback.css';
 import { checkSupabaseConnection } from './lib/supabaseClient.js';
 import { accentFromStorageEvent, applyAccent } from './lib/theme.js';
