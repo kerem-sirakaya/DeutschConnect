@@ -1,6 +1,7 @@
 // Prüft die Admin-Übersicht (/admin): Kennzahlen, Zustände, Aktivitäten, Navigation,
 // Sicherheit und Migration 010 – mit NACHGEBAUTEM Supabase-Client, ohne echte Datenbank.
 // Ausführen mit: npm test
+import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -20,7 +21,7 @@ import { normalizeEventFilter } from '../src/lib/adminEvents.js';
 import { normalizeIdeaFilter } from '../src/lib/adminIdeas.js';
 import { resolveAdminAccess } from '../src/lib/adminAccess.js';
 
-const root = new URL('..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
+const root = fileURLToPath(new URL('..', import.meta.url));
 const read = (...parts) => readFileSync(join(root, ...parts), 'utf8');
 
 /** Nachgebauter Client: nur rpc; direkter Tabellenzugriff ist verboten. */

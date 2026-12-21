@@ -39,6 +39,12 @@ export default defineConfig(({ command, mode, isPreview }) => {
     );
     return {
       plugins: [react(), verifyPublicBundle()],
+      // Die Sitzung wird sofort geprüft. Das SDK kann bei reinen UI-Updates im Cache bleiben.
+      build: {
+        rollupOptions: {
+          output: { manualChunks: { supabase: ['@supabase/supabase-js'] } },
+        },
+      },
       envDir: emptyEnvDir,
       define: defineEnv(report.env),
     };

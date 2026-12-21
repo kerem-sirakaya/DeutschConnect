@@ -1,3 +1,4 @@
+import '../styles/games.css';
 import { useEffect } from 'react';
 import { Link, useLocation } from 'react-router';
 import { useI18n } from '../i18n/LanguageContext.jsx';

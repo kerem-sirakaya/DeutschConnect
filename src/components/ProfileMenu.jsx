@@ -38,13 +38,19 @@ export default function ProfileMenu() {
   }, [open]);
 
   return (
-    <div className="profile-menu" ref={containerRef}>
+    <div
+      className="profile-menu"
+      ref={containerRef}
+      onBlur={(event) => {
+        if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+      }}
+    >
       <button
         ref={buttonRef}
         type="button"
         className="profile-menu__button"
         aria-expanded={open}
-        aria-controls={panelId}
+        aria-controls={open ? panelId : undefined}
         onClick={() => setOpen((value) => !value)}
       >
         {isRealAccount ? <Avatar profile={user} size="sm" /> : <Icon name="user" size={20} />}

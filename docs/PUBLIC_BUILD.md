@@ -105,11 +105,26 @@ von `/login`, `/register` und `/reset-password` lieferten HTTP 404. Dafür wurde
 absichtlich ungültiger Testlink und öffentliche Seiten verwendet, keine echten Konten oder Tokens.
 
 `vercel.json` ergänzt den SPA-Fallback für Vercel. Die bestehende `netlify.toml` gilt nur bei Netlify.
-Vercel liefert damit beim direkten Öffnen eines App-Pfads die React-Anwendung. Der bereits vorhandene
+Die Regel soll beim direkten Öffnen eines App-Pfads die React-Anwendung liefern. Der bereits vorhandene
 Supabase-Client verarbeitet den Bestätigungslink, prüft die Sitzung, speichert sie für diesen Browser
 und entfernt die Tokens aus der URL. `/login` leitet nach vorhandener Sitzung automatisch nach
 `/me/settings` bzw. zum zuvor angeforderten internen Ziel weiter. Profil und Mitgliederinhalte werden
 weiterhin mit den bestehenden Lade- und Fehlerzuständen aus Supabase geladen.
+
+**Nachprüfung am 21.12.2026**
+
+Auf `connected-neon.vercel.app` lieferte `/` HTTP 200. Direkte GET-Anfragen an `/login`,
+`/register`, `/events`, `/community/games`, `/forgot-password` und `/reset-password` lieferten
+Vercel `404 NOT_FOUND`. Der geprüfte Remote-Stand von `main` (`eb594ab`) enthält die Regel.
+Der aktive Deployment-Commit ist ungeklärt.
+
+1. In Vercel unter **Deployments** das aktive Production-Deployment für diese Domain öffnen.
+   Domain-Zuordnung, Git-Quelle und Commit mit dem gewünschten Stand vergleichen.
+2. Unter **Settings** prüfen, ob das Root Directory den Ordner mit `vercel.json` und
+   `package.json` auswählt. Build Command ist `npm run build`, Output Directory ist `dist`.
+   Bei einem Upload nur des Build-Ordners prüfen, ob die Rewrite-Regel übernommen wurde.
+3. Den geprüften Stand zunächst als Preview testen. Alle sechs Pfade müssen direkt HTTP 200
+   und die App-HTML liefern. Erst nach Freigabe für Produktion übernehmen und dort erneut prüfen.
 
 **Supabase-Konfiguration für das Website-Projekt `ycyqdqmiawhzzrduxupe`**
 

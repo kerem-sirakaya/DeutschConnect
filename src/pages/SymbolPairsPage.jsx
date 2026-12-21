@@ -1,3 +1,4 @@
+import '../styles/games.css';
 import { useI18n } from '../i18n/LanguageContext.jsx';
 import PageHeader from '../components/PageHeader.jsx';
 import SymbolPairs from '../games/SymbolPairs.jsx';

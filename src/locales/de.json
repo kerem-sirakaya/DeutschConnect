@@ -1,5 +1,10 @@
 {
   "common": {
+    "pageLoading": "Seite wird geladen …",
+    "pageError": "Die Seite konnte nicht geladen werden.",
+    "reload": "Seite neu laden",
+    "languageError": "Die Sprache konnte nicht geladen werden.",
+    "close": "Schließen",
     "back": "Zurück",
     "showAll": "Alle",
     "skipToContent": "Zum Inhalt springen",
@@ -9,6 +14,7 @@
     "footerNote": "Connect/ED · schulübergreifende Zusammenarbeit"
   },
   "nav": {
+    "more": "Mehr",
     "home": "Start",
     "events": "Events",
     "ideas": "Ideen",
@@ -381,6 +387,7 @@
     "accountSignedOut": "Du bist nicht angemeldet.",
     "meRow": "Konto & Anmeldung",
     "meRowSignedIn": "Angemeldet",
+    "sessionLoadError": "Deine Anmeldung konnte nicht geprüft werden",
     "gateLoading": "Dein Profil wird geladen …",
     "gateErrorTitle": "Profil konnte nicht geladen werden",
     "gateErrorText": "Du kannst es erneut versuchen oder dich abmelden.",

@@ -1,5 +1,7 @@
+import '../styles/chat.css';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
+import FeatureContent from '../components/FeatureContent.jsx';
 import { useI18n } from '../i18n/LanguageContext.jsx';
 import { localize } from '../i18n/localize.js';
 import { supabase } from '../lib/supabaseClient.js';
@@ -434,48 +436,50 @@ function RoomsTab({ role }) {
   return (
     <section className="stack">
       <div className="card stack">
-        <h3>{t('chat.mod.createEventGroup')}</h3>
-        <div className="chat-search">
-          <label className="visually-hidden" htmlFor="event-group">{t('chat.mod.event')}</label>
-          <select
-            id="event-group"
-            value={eventId}
-            onChange={(e) => {
-              setEventId(e.target.value);
-              setEventNotApproved(false);
-            }}
-          >
-            <option value="">{t('chat.report.choose')}</option>
-            {openEvents.map((e) => (
-              <option key={e.id} value={e.id}>{localize(e.title, language)}</option>
-            ))}
-          </select>
-          <button
-            type="button"
-            className="btn btn--secondary btn--sm"
-            disabled={!eventId || action.busy}
-            onClick={async () => {
-              const chosen = (events ?? []).find((e) => e.id === eventId);
-              if (!canCreateEventGroup(chosen?.status)) {
-                action.clear();
-                setEventNotApproved(true);
-                return;
-              }
-              setEventNotApproved(false);
-              // Server prüft selbst (chat_create_event_room): nur veröffentlichte Events (planned/confirmed)
-              const ok = await action.run(() =>
-                api.createEventRoom(supabase, eventId).catch((error) => {
-                  if (isApprovalRejection('event', error)) setEventNotApproved(true);
-                  throw error;
-                }),
-              );
-              if (ok) rooms.reload();
-            }}
-          >
-            {t('chat.mod.create')}
-          </button>
-        </div>
-        {eventNotApproved && <GroupApprovalNotice />}
+        <FeatureContent feature="events">
+          <h3>{t('chat.mod.createEventGroup')}</h3>
+          <div className="chat-search">
+            <label className="visually-hidden" htmlFor="event-group">{t('chat.mod.event')}</label>
+            <select
+              id="event-group"
+              value={eventId}
+              onChange={(e) => {
+                setEventId(e.target.value);
+                setEventNotApproved(false);
+              }}
+            >
+              <option value="">{t('chat.report.choose')}</option>
+              {openEvents.map((e) => (
+                <option key={e.id} value={e.id}>{localize(e.title, language)}</option>
+              ))}
+            </select>
+            <button
+              type="button"
+              className="btn btn--secondary btn--sm"
+              disabled={!eventId || action.busy}
+              onClick={async () => {
+                const chosen = (events ?? []).find((e) => e.id === eventId);
+                if (!canCreateEventGroup(chosen?.status)) {
+                  action.clear();
+                  setEventNotApproved(true);
+                  return;
+                }
+                setEventNotApproved(false);
+                // Server prüft selbst (chat_create_event_room): nur veröffentlichte Events (planned/confirmed)
+                const ok = await action.run(() =>
+                  api.createEventRoom(supabase, eventId).catch((error) => {
+                    if (isApprovalRejection('event', error)) setEventNotApproved(true);
+                    throw error;
+                  }),
+                );
+                if (ok) rooms.reload();
+              }}
+            >
+              {t('chat.mod.create')}
+            </button>
+          </div>
+          {eventNotApproved && <GroupApprovalNotice />}
+        </FeatureContent>
       </div>
       {action.error && !(eventNotApproved && isApprovalRejection('event', action.raw)) && (
         <p className="notice notice--error" role="alert">{action.error}</p>

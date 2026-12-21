@@ -143,8 +143,8 @@
 .accent-menu__button {
   display: grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   border: var(--border-width) solid var(--color-border);
   border-radius: 50%;
   background: var(--color-surface);
@@ -203,7 +203,7 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  min-height: 40px;
+  min-height: 44px;
   padding: 4px 8px;
   border-radius: var(--radius-md);
   font-weight: 600;
@@ -233,13 +233,23 @@
   font-size: var(--text-sm);
 }
 
-/* Sehr schmale Handys (≤ 359 px, z. B. 320 px): Palette etwas kleiner, Abstände enger – keine Überbreite */
-@media (max-width: 359px) {
-  .accent-menu__button {
-    width: 36px;
-    height: 36px;
+/* Die Panels an der Kopfzeile ausrichten, damit sie links nicht aus dem Bild ragen. */
+@media (max-width: 559px) {
+  .accent-menu,
+  .profile-menu {
+    position: static;
   }
 
+  .accent-menu__panel,
+  .profile-menu__panel {
+    right: var(--gutter);
+    top: 100%;
+    max-height: calc(100dvh - var(--topbar-height) - var(--bottom-nav-space) - 24px);
+    overflow-y: auto;
+  }
+}
+
+@media (max-width: 359px) {
   .topbar__actions {
     gap: 4px;
   }

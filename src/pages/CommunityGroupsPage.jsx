@@ -1,3 +1,4 @@
+import '../styles/chat.css';
 import { Link, useSearchParams } from 'react-router';
 import { useI18n } from '../i18n/LanguageContext.jsx';
 import { localize } from '../i18n/localize.js';

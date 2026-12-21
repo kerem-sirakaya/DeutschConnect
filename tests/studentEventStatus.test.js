@@ -1,5 +1,6 @@
 // Prüft Status-Filter und Status-Anzeige für Schüler:innen (Events-Seite, Meine Events,
 // Startseite, Schulseite, Detailseite). Keine echte Datenbank. Ausführen mit: npm test
+import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -18,7 +19,7 @@ import { visibleToStudents } from '../src/lib/eventArchive.js';
 import { fetchMyRegistrations, registrationsToMap } from '../src/lib/eventsApi.js';
 import { changeEventStatus } from '../src/lib/adminEvents.js';
 
-const root = new URL('..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
+const root = fileURLToPath(new URL('..', import.meta.url));
 const read = (...parts) => readFileSync(join(root, ...parts), 'utf8');
 const NOW = new Date('2026-11-08T10:00:00Z');
 const ids = (list) => list.map((event) => event.id);

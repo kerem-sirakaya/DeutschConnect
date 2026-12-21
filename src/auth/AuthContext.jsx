@@ -2,6 +2,8 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState, useSyn
 import { initialAuthRedirect, isSupabaseConfigured, recoveryStore, supabase } from '../lib/supabaseClient.js';
 import { buildSignUpMetadata } from '../lib/authValidation.js';
 import { resetRedirectUrl } from '../lib/passwordRecovery.js';
+import { watchSession } from '../state/accountLoading.js';
+import { useAccountLoad } from '../state/useAccountLoad.js';
 
 /**
  * ECHTE Anmeldung über Supabase Auth.
@@ -30,11 +32,15 @@ async function fetchProfile(userId) {
   return data;
 }
 
+async function loadProfile(userId) {
+  return { profile: await fetchProfile(userId) };
+}
+
 export function AuthProvider({ children }) {
   const [session, setSession] = useState(null);
   const [sessionLoading, setSessionLoading] = useState(isSupabaseConfigured);
-  const [profileResult, setProfileResult] = useState({ userId: null, profile: null, error: null });
-  const [reloadToken, setReloadToken] = useState(0);
+  const [sessionError, setSessionError] = useState(null);
+  const [sessionAttempt, setSessionAttempt] = useState(0);
   const [interestsSaveError, setInterestsSaveError] = useState(null);
   // Speichervorgänge nacheinander ausführen, damit ein älterer nie einen neueren überschreibt.
   const saveQueue = useRef(Promise.resolve());
@@ -44,35 +50,17 @@ export function AuthProvider({ children }) {
   // 1) Sitzung beim Start laden und auf Login/Logout reagieren.
   useEffect(() => {
     if (!supabase) return undefined;
-    let active = true;
-    supabase.auth.getSession().then(({ data }) => {
-      if (!active) return;
-      setSession(data.session);
+    return watchSession(supabase.auth, (next, error) => {
+      setSession(next);
+      setSessionError(error);
       setSessionLoading(false);
     });
-    const { data } = supabase.auth.onAuthStateChange((_event, newSession) => {
-      // Hier KEINE weiteren Supabase-Aufrufe (kann sonst hängen) – nur Zustand setzen.
-      setSession(newSession);
-      setSessionLoading(false);
-    });
-    return () => {
-      active = false;
-      data.subscription.unsubscribe();
-    };
-  }, []);
+  }, [sessionAttempt]);
 
   // 2) Sobald jemand angemeldet ist: Profil aus der Datenbank laden.
   const userId = session?.user?.id ?? null;
-  useEffect(() => {
-    if (!userId) return undefined;
-    let active = true;
-    fetchProfile(userId)
-      .then((profile) => active && setProfileResult({ userId, profile, error: null }))
-      .catch((error) => active && setProfileResult({ userId, profile: null, error }));
-    return () => {
-      active = false;
-    };
-  }, [userId, reloadToken]);
+  const { result: profileResult, setResult: setProfileResult, reload: reloadProfile } =
+    useAccountLoad(userId, loadProfile);
 
   const value = useMemo(() => {
     const current = profileResult.userId === userId ? profileResult : { profile: null, error: null };
@@ -80,8 +68,13 @@ export function AuthProvider({ children }) {
       isConfigured: isSupabaseConfigured,
       isSignupEnabled,
       loading: sessionLoading,
+      sessionError,
+      reloadSession() {
+        setSessionLoading(true);
+        setSessionAttempt((n) => n + 1);
+      },
       user: session?.user ?? null,
-      profile: userId ? current.profile : null,
+      profile: current.profile ?? null,
       profileError: userId ? current.error : null,
       profileLoading: Boolean(userId) && profileResult.userId !== userId,
       interestsSaveError,
@@ -90,10 +83,7 @@ export function AuthProvider({ children }) {
       initialAuthRedirect,
 
       /** Profil erneut laden (z. B. nach einem Netzwerkfehler). */
-      reloadProfile() {
-        setProfileResult({ userId: null, profile: null, error: null });
-        setReloadToken((n) => n + 1);
-      },
+      reloadProfile,
 
       /**
        * Interessen im eigenen Profil speichern. Die Anzeige ändert sich sofort;
@@ -175,7 +165,7 @@ export function AuthProvider({ children }) {
         return { error };
       },
     };
-  }, [session, sessionLoading, userId, profileResult, interestsSaveError, recovery]);
+  }, [session, sessionLoading, sessionError, userId, profileResult, reloadProfile, interestsSaveError, recovery]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

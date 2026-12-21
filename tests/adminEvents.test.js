@@ -1,5 +1,6 @@
 // Prüft die Admin-Event-Verwaltung (Laden, Filter, Status, Löschen, Speichern, Fehler)
 // mit einem NACHGEBAUTEN Supabase-Client. Keine echte Datenbank. Ausführen mit: npm test
+import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -330,7 +331,7 @@ test('Speichern: Datenbank-Fehler werden übersetzt', async () => {
 // ---------------------------------------------------------------------------
 
 test('alle Texte der Event-Verwaltung existieren in de, tr und en', () => {
-  const root = new URL('..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
+  const root = fileURLToPath(new URL('..', import.meta.url));
   const keys = new Set([
     ...[...EVENT_ACTIONS, DELETE_ACTION].flatMap((action) => [action.labelKey, action.confirmKey]),
     ...EVENT_FILTER_OPTIONS.map((option) => option.labelKey),

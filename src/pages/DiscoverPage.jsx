@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
+import FeatureContent from '../components/FeatureContent.jsx';
 import { useI18n } from '../i18n/LanguageContext.jsx';
 import { useAppState } from '../state/AppStateContext.jsx';
 import { isUpcoming } from '../lib/selectors.js';
@@ -14,15 +15,15 @@ import Icon from '../components/Icon.jsx';
  */
 export default function DiscoverPage() {
   const { t } = useI18n();
-  const { events, ideas } = useAppState();
+  const { events, ideas, eventsLoad, ideasLoad } = useAppState();
   const [now] = useState(() => new Date());
   // Zähler wie die öffentlichen Listen: ohne ownOnly-Einträge (ausgeblendete Schule, nur eigene Inhalte)
   const upcoming = publicOnly(events).filter((event) => isUpcoming(event, now)).length;
   const ideaCount = publicOnly(ideas).length;
 
   const cards = [
-    { to: '/events?tab=all', icon: 'calendar', title: t('nav.events'), text: t('discover.eventsText'), count: upcoming, countLabel: t('discover.upcomingCount', { count: upcoming }) },
-    { to: '/ideas?tab=all', icon: 'lightbulb', title: t('nav.ideas'), text: t('discover.ideasText'), count: ideaCount, countLabel: t('discover.ideasCount', { count: ideaCount }) },
+    { to: '/events?tab=all', icon: 'calendar', title: t('nav.events'), text: t('discover.eventsText'), load: eventsLoad, countLabel: t('discover.upcomingCount', { count: upcoming }) },
+    { to: '/ideas?tab=all', icon: 'lightbulb', title: t('nav.ideas'), text: t('discover.ideasText'), load: ideasLoad, countLabel: t('discover.ideasCount', { count: ideaCount }) },
   ];
 
   return (
@@ -38,12 +39,14 @@ export default function DiscoverPage() {
             <span className="hub-card__body">
               <span className="hub-card__title">{card.title}</span>
               <span className="hub-card__text">{card.text}</span>
-              <span className="hub-card__meta">{card.countLabel}</span>
+              {card.load.status === 'ready' && <span className="hub-card__meta">{card.countLabel}</span>}
             </span>
             <Icon name="chevronRight" size={18} />
           </Link>
         ))}
       </div>
+      <FeatureContent feature="events" />
+      <FeatureContent feature="ideas" />
     </div>
   );
 }

@@ -67,7 +67,7 @@ export default function TutoringPage() {
       <Tabs label={t('tutoring.tabsLabel')} active={tab} tabs={tabs} />
 
       {tab === 'contacts' ? (
-        <Contacts requests={requests} />
+        status === 'ready' && <Contacts requests={requests} />
       ) : (
         <>
           <SearchField

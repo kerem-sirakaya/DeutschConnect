@@ -1340,12 +1340,13 @@ Die neue DeutschConnect-Website soll wie eine Weiterentwicklung des ursprünglic
 
 ### 22.1 Lokal starten
 
-Voraussetzung: Node.js (LTS oder neuer) mit npm.
+Für dieselbe Umgebung wie in GitHub Actions die Node.js-Version aus `.nvmrc` mit dem mitgelieferten npm verwenden.
+Der [Leitfaden für CI, Reviews und Vercel-Previews](docs/CI.md) beschreibt die Prüfungen und die einmalige Einrichtung.
 
 ```bash
-npm install      # einmalig: Abhängigkeiten installieren
+npm ci           # Abhängigkeiten exakt aus package-lock.json neu installieren
 npm run dev      # Entwicklungsserver (freigegebenes Supabase-Projekt, ohne STAGING-Kennzeichen) → http://localhost:5173
-npm test         # automatische Tests (Personalisierung, Übersetzungen)
+npm test         # vollständige Testsuite inklusive Routing und Teilausfällen
 npm run build    # Öffentlicher Produktions-Build nach dist/ (nur freigegebenes Supabase-Projekt, siehe docs/PUBLIC_BUILD.md)
 npm run preview  # Produktions-Build lokal ansehen → http://localhost:4173
 ```

@@ -12,7 +12,7 @@ import {
   storeAccent,
 } from '../src/lib/theme.js';
 
-const read = (...parts) => readFileSync(new URL(`../${parts.join('/')}`, import.meta.url), 'utf8');
+const read = (...parts) => readFileSync(new URL(`../${parts.join('/')}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const themesCss = read('src', 'styles', 'themes.css');
 const variablesCss = read('src', 'styles', 'variables.css');
 
@@ -221,8 +221,8 @@ test('Kopfzeile auf schmalen Handys: kurze Kennzeichen, Logo bleibt', () => {
   const layout = read('src', 'styles', 'layout.css');
   assert.match(layout, /@media \(max-width: 559px\) \{[\s\S]*?\.topbar--staging \.topbar__brand-text/);
   // Grundregel (Kurztext aus) steht VOR dem Handy-Block – sonst würde sie ihn überschreiben
-  assert.ok(layout.indexOf('.demo-pill__short {\n  display: none;') < layout.indexOf('@media (max-width: 559px)')
-    || layout.indexOf('.demo-pill__short {\r\n  display: none;') < layout.indexOf('@media (max-width: 559px)'));
+  const shortRule = layout.indexOf('.demo-pill__short {\n  display: none;');
+  assert.ok(shortRule >= 0 && shortRule < layout.indexOf('@media (max-width: 559px)'));
   assert.match(layout, /\.demo-pill__short \{\s*display: inline;/);
   assert.match(read('src', 'components', 'layout', 'TopBar.jsx'), /<span className="demo-pill__short" aria-hidden="true">STG<\/span>/);
 });

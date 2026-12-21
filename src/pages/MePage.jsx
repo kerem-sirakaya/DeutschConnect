@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
+import FeatureContent from '../components/FeatureContent.jsx';
 import { LANGUAGES, useI18n } from '../i18n/LanguageContext.jsx';
 import { useAppState } from '../state/AppStateContext.jsx';
 import { useAuth } from '../auth/AuthContext.jsx';
@@ -16,7 +17,7 @@ import { useMyMemberships } from '../state/useProjects.js';
 
 export default function MePage() {
   const { t, language } = useI18n();
-  const { user, ideas, events } = useAppState();
+  const { user, ideas, events, eventsLoad, ideasLoad } = useAppState();
   const auth = useAuth();
   const [now] = useState(() => new Date());
   const activity = useMyStats();
@@ -31,8 +32,8 @@ export default function MePage() {
   const languageLabel = LANGUAGES.find((l) => l.code === language).label;
 
   const stats = [
-    { to: '/events?tab=mine', value: myEvents.upcoming.length, label: t('me.stats.events') },
-    { to: '/ideas?tab=mine', value: myIdeas.authored.length, label: t('me.stats.ideas') },
+    { to: '/events?tab=mine', value: eventsLoad.status === 'ready' ? myEvents.upcoming.length : '–', label: t('me.stats.events') },
+    { to: '/ideas?tab=mine', value: ideasLoad.status === 'ready' ? myIdeas.authored.length : '–', label: t('me.stats.ideas') },
     {
       to: '/me#projects',
       value: memberships.data ? realMemberships.filter((m) => m.myStatus === 'member').length : '–',
@@ -71,6 +72,8 @@ export default function MePage() {
           </li>
         ))}
       </ul>
+      <FeatureContent feature="events" />
+      <FeatureContent feature="ideas" />
 
       <Section title={t('profiles.myActivity')} icon="star">
         <ProfileStatusNotice status={activity.status} errorKey={activity.errorKey} reload={activity.reload} />

@@ -1,5 +1,6 @@
 // Prüft das Löschen von Ideen durch Admins (Frontend-Logik + Migration 007)
 // mit einem NACHGEBAUTEN Supabase-Client. Keine echte Datenbank. Ausführen mit: npm test
+import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -15,7 +16,7 @@ import {
   resolveIdeaConfirmation,
 } from '../src/lib/adminIdeas.js';
 
-const root = new URL('..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
+const root = fileURLToPath(new URL('..', import.meta.url));
 
 function fakeClient(responses = {}) {
   const calls = [];

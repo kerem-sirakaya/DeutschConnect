@@ -1,5 +1,6 @@
 // Prüft die Ideen-Moderation (Laden, Filtern, Statuswechsel, Fehler) mit einem
 // NACHGEBAUTEN Supabase-Client. Keine echte Datenbank. Ausführen mit: npm test
+import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -266,7 +267,7 @@ test('API-Fehler beim Moderieren: Liste bleibt unverändert, Fehler übersetzt',
 // ---------------------------------------------------------------------------
 
 test('alle Texte der Moderation existieren in de, tr und en', () => {
-  const root = new URL('..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
+  const root = fileURLToPath(new URL('..', import.meta.url));
   const keys = new Set([
     ...IDEA_ACTIONS.flatMap((action) => [action.labelKey, action.confirmKey]),
     ...IDEA_FILTER_OPTIONS.map((option) => option.labelKey),

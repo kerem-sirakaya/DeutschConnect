@@ -1,6 +1,9 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
+import { useAccountLoad } from './useAccountLoad.js';
 import { supabase } from '../lib/supabaseClient.js';
-import { fetchEvents, fetchMyRegistrations, registrationErrorKey, saveRegistration } from '../lib/eventsApi.js';
+import { fetchEventsState, fetchMyRegistrations, registrationErrorKey, saveRegistration } from '../lib/eventsApi.js';
+
+const loadEvents = (userId) => fetchEventsState(supabase, userId);
 
 /**
  * Lädt für ein angemeldetes Konto die ECHTEN Events und die EIGENEN Anmeldungen.
@@ -11,38 +14,14 @@ import { fetchEvents, fetchMyRegistrations, registrationErrorKey, saveRegistrati
  * Bei einem Fehler gibt es KEINEN Rückfall auf erfundene Events.
  */
 export function useAccountEvents(userId) {
-  const [result, setResult] = useState({ userId: null, events: [], registrations: {}, error: null });
-  const [reloadToken, setReloadToken] = useState(0);
+  const { result, setResult, status, reload } = useAccountLoad(userId, loadEvents);
   const [pending, setPending] = useState({}); // { [eventId]: true } während des Speicherns
   const [saveError, setSaveError] = useState(null); // { eventId, key }
-
-  useEffect(() => {
-    if (!userId || !supabase) return undefined;
-    let active = true;
-    Promise.all([fetchEvents(supabase), fetchMyRegistrations(supabase, userId)])
-      .then(([events, registrations]) => active && setResult({ userId, events, registrations, error: null }))
-      .catch((error) => active && setResult({ userId, events: [], registrations: {}, error }));
-    return () => {
-      active = false;
-    };
-  }, [userId, reloadToken]);
-
-  let status = 'idle';
-  if (userId) {
-    if (result.userId !== userId) status = 'loading';
-    else status = result.error ? 'error' : 'ready';
-  }
-
-  const reload = useCallback(() => {
-    setResult({ userId: null, events: [], registrations: {}, error: null });
-    setSaveError(null);
-    setReloadToken((n) => n + 1);
-  }, []);
 
   /** next: 'registered' | 'interested' | null (= entfernen) */
   const setRegistration = useCallback(
     async (eventId, next) => {
-      if (!userId || pending[eventId]) return false;
+      if (status !== 'ready' || pending[eventId]) return false;
       const current = result.userId === userId ? result.registrations[eventId] ?? null : null;
       setSaveError(null);
       setPending((p) => ({ ...p, [eventId]: true }));
@@ -63,7 +42,7 @@ export function useAccountEvents(userId) {
       // true = von der Datenbank bestätigt gespeichert (für Erfolgsmeldungen)
       return !error;
     },
-    [userId, pending, result],
+    [status, userId, pending, result],
   );
 
   return {

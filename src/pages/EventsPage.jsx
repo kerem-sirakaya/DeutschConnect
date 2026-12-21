@@ -203,7 +203,7 @@ function AllEvents({ now }) {
           type="button"
           className={`btn btn--secondary toolbar__filter${activeFilterCount ? ' has-active' : ''}`}
           aria-expanded={filtersOpen}
-          aria-controls="event-filters"
+          aria-controls={filtersOpen ? 'event-filters' : undefined}
           onClick={() => setFiltersOpen((open) => !open)}
         >
           <Icon name="sliders" size={18} />

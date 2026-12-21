@@ -1,5 +1,10 @@
 {
   "common": {
+    "pageLoading": "Sayfa yükleniyor…",
+    "pageError": "Sayfa yüklenemedi.",
+    "reload": "Sayfayı yenile",
+    "languageError": "Dil yüklenemedi.",
+    "close": "Kapat",
     "back": "Geri",
     "showAll": "Tümü",
     "skipToContent": "İçeriğe geç",
@@ -9,6 +14,7 @@
     "footerNote": "Connect/ED · okullar arası iş birliği"
   },
   "nav": {
+    "more": "Diğer",
     "home": "Ana Sayfa",
     "events": "Etkinlikler",
     "ideas": "Fikirler",
@@ -381,6 +387,7 @@
     "accountSignedOut": "Giriş yapmadın.",
     "meRow": "Hesap ve giriş",
     "meRowSignedIn": "Giriş yapıldı",
+    "sessionLoadError": "Oturumun kontrol edilemedi",
     "gateLoading": "Profilin yükleniyor …",
     "gateErrorTitle": "Profil yüklenemedi",
     "gateErrorText": "Tekrar deneyebilir ya da çıkış yapabilirsin.",

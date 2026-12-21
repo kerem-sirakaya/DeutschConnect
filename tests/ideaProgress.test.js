@@ -1,5 +1,6 @@
 // Prüft Fortschrittsanzeige und Hinweis der Ideen-Detailseite für alle Status.
 // Ausführen mit: npm test
+import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -58,7 +59,7 @@ test('Hinweis nur für die eigene Idee im echten Konto', () => {
 });
 
 test('Texte für abgelehnte Ideen existieren in de, tr und en', () => {
-  const root = new URL('..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
+  const root = fileURLToPath(new URL('..', import.meta.url));
   for (const lang of ['de', 'tr', 'en']) {
     const dict = JSON.parse(readFileSync(join(root, 'src', 'locales', `${lang}.json`), 'utf8'));
     for (const key of ['ideaDetail.steps.rejected', 'ideaDetail.rejectedText', 'status.idea.rejected']) {

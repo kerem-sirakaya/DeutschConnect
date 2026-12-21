@@ -12,7 +12,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 20px;
-  padding: 23px;
+  padding: clamp(16px, 4vw, 23px);
   border: var(--border-width) solid var(--color-primary-text);
   border-radius: 21px;
   background: var(--color-primary);
@@ -21,6 +21,7 @@
 
 .dashboard-welcome h1 {
   color: var(--color-on-primary);
+  margin-bottom: 8px;
 }
 
 .dashboard-welcome h1:focus {
@@ -64,17 +65,24 @@
   margin-top: 16px;
 }
 
-/* Auf der blauen Begrüßungskarte: helle Knöpfe, damit sie sich abheben (Kontrast wie Text auf der Karte) */
-.dashboard-welcome .guest-welcome__actions .btn--primary {
-  background: var(--color-on-primary);
-  border-color: var(--color-on-primary);
+.guest-welcome__actions .btn {
+  flex: 1 1 8rem;
+}
+
+.guest-welcome__actions .btn--secondary {
+  border-color: var(--color-primary-text);
+  background: var(--color-surface);
   color: var(--color-primary-text);
 }
 
-.dashboard-welcome .guest-welcome__actions .btn--secondary {
-  background: transparent;
-  border-color: var(--color-on-primary);
-  color: var(--color-on-primary);
+.guest-welcome__actions .btn--secondary:hover {
+  background: var(--color-nav-hover-bg);
+}
+
+@media (min-width: 600px) {
+  .guest-welcome__actions .btn {
+    flex: none;
+  }
 }
 
 .guest-features {
@@ -130,21 +138,15 @@
 
 .section-nav {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
-  overflow-x: auto;
-  scrollbar-width: none;
-  padding-bottom: 2px;
-}
-
-.section-nav::-webkit-scrollbar {
-  display: none;
 }
 
 .section-nav__link {
   display: inline-flex;
   align-items: center;
-  min-height: 40px;
-  padding: 0 14px;
+  min-height: 44px;
+  padding: 0 clamp(8px, 3vw, 14px);
   border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-pill);
   background: var(--color-surface);

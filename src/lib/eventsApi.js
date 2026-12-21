@@ -71,6 +71,12 @@ export async function fetchMyRegistrations(client, userId) {
   return registrationsToMap(data);
 }
 
+/** Anmeldungen bestimmen die Sichtbarkeit und Aktionen der Eventliste. */
+export async function fetchEventsState(client, userId) {
+  const [events, registrations] = await Promise.all([fetchEvents(client), fetchMyRegistrations(client, userId)]);
+  return { events, registrations };
+}
+
 /** Welcher Datenbank-Befehl ist nötig? 'insert' | 'update' | 'delete' | null */
 export function planRegistrationChange(current, next) {
   if ((current ?? null) === (next ?? null)) return null;

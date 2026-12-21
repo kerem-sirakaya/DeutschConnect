@@ -1,0 +1,59 @@
+name: Connected CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches-ignore: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: connected-ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Connected (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+
+    # Der Public-Build prüft den Host. Der Schlüssel ist absichtlich ungültig.
+    # Keine Secrets, kein Deployment und kein Upload des Test-Bundles.
+    env:
+      VITE_SUPABASE_URL: https://ycyqdqmiawhzzrduxupe.supabase.co
+      VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_TESTWERT
+      VITE_ENABLE_SIGNUP: 'false'
+
+    steps:
+      - name: Repository auschecken
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Node.js einrichten
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Abhängigkeiten aus package-lock.json installieren
+        run: npm ci
+
+      - name: Vollständige Testsuite
+        run: npm test
+
+      - name: Build-Konfiguration prüfen
+        run: npm run check:public
+
+      - name: Produktionsbuild mit Testwerten
+        run: npm run build
+
+      - name: Browser-Tests mit lokalen Fixtures
+        if: runner.os == 'Windows'
+        run: npm run test:browser

@@ -1,6 +1,7 @@
 // Prüft die Anzeige-Logik des Admin-Bereichs (Admin, Schüler:in, abgemeldet, Demo, Laden, Fehler).
 // Die echte Sicherheit liegt in der Datenbank – hier wird nur geprüft, WAS angezeigt wird.
 // Ausführen mit: npm test
+import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -53,7 +54,7 @@ test('resolveAdminAccess: angemeldet – Laden, Fehler, Schüler:in, Admin', () 
 });
 
 // Statische Prüfungen am Quelltext: Schutzregeln, die sonst leicht versehentlich brechen
-const root = new URL('..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
+const root = fileURLToPath(new URL('..', import.meta.url));
 const read = (...parts) => readFileSync(join(root, 'src', ...parts), 'utf8');
 
 test('Admin-Seiten werden nur lazy geladen (nicht im Haupt-Bundle)', () => {
