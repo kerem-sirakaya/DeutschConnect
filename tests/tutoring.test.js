@@ -129,11 +129,12 @@ test('Tabs: Angebote/Gesuche nur fremde aktive, "Meine" nur eigene', () => {
     entry({ id: 'c', isOwn: true }),
     entry({ id: 'd', status: 'closed' }),
     entry({ id: 'e', isSaved: true, status: 'closed' }),
+    entry({ id: 'f', isSaved: true }),
   ];
-  assert.deepEqual(filterTutoringEntries(list, 'offers').map((x) => x.id), ['a']);
+  assert.deepEqual(filterTutoringEntries(list, 'offers').map((x) => x.id), ['a', 'f']);
   assert.deepEqual(filterTutoringEntries(list, 'requests').map((x) => x.id), ['b']);
   assert.deepEqual(filterTutoringEntries(list, 'my').map((x) => x.id), ['c']);
-  assert.deepEqual(filterTutoringEntries(list, 'saved').map((x) => x.id), ['e']);
+  assert.deepEqual(filterTutoringEntries(list, 'saved').map((x) => x.id), ['f']);
 });
 
 test('Filter: Suche, Sprache, Format ("either" passt immer) und Fach', () => {

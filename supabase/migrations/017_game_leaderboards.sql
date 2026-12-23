@@ -4,7 +4,7 @@
 -- Ausführen NACH 001 und 012 (Supabase Dashboard -> SQL Editor -> Run), als Datenbank-
 -- Eigentümer (postgres). IMMER die ganze Datei ausführen (nichts markieren).
 -- Läuft als EINE Transaktion; Teil 5 prüft am Ende selbst, ob alles sicher ist –
--- sonst wird ALLES zurückgerollt. Kann gefahrlos mehrfach ausgeführt werden.
+-- sonst wird ALLES zurückgerollt. Vor einem erneuten Lauf Bestand und Abhängigkeiten prüfen.
 --
 -- STATUS: NUR IM REPOSITORY. Erst STAGING (DeutschConnect-Staging), dann Freigabe durch Ege.
 --         Live NICHT ausführen.
@@ -354,7 +354,9 @@ begin
     if not (select c.relrowsecurity from pg_class c where c.oid = t::regclass) then
       raise exception 'ABBRUCH: RLS ist auf % nicht aktiv', t;
     end if;
-    if has_table_privilege('anon', t, 'select,insert,update,delete')
+    if has_table_privilege('anon', t, 'select,insert,update,delete,truncate')
+       or has_any_column_privilege('anon', t, 'select,insert,update')
+       or has_any_column_privilege('authenticated', t, 'select,insert,update')
        or has_table_privilege('authenticated', t, 'select,insert,update,delete,truncate') then
       raise exception 'ABBRUCH: % darf nur über Funktionen genutzt werden', t;
     end if;
@@ -362,13 +364,23 @@ begin
       raise exception 'ABBRUCH: % soll keine Policies haben (kein direkter Zugriff)', t;
     end if;
   end loop;
+  -- Auch bei einer unerwartet vorhandenen Tabelle darf Sichtbarkeit nie voreingestellt sein.
+  if not exists (
+    select 1 from pg_attribute a
+    join pg_attrdef d on d.adrelid = a.attrelid and d.adnum = a.attnum
+    where a.attrelid = 'public.game_leaderboard_optin'::regclass
+      and a.attname = 'visible' and a.attnotnull and a.atttypid = 'boolean'::regtype
+      and pg_get_expr(d.adbin, d.adrelid) = 'false'
+  ) then
+    raise exception 'ABBRUCH: Bestenliste benötigt visible NOT NULL DEFAULT false';
+  end if;
   foreach f in array array[
     'public.game_start_run(text)', 'public.game_submit_score(text,integer)',
     'public.game_set_leaderboard_visibility(boolean)', 'public.game_my_status(text)',
     'public.game_leaderboard(text)'
   ] loop
-    if has_function_privilege('anon', f, 'execute') then
-      raise exception 'ABBRUCH: anon darf % ausführen', f;
+    if has_function_privilege('anon', f, 'execute') or not has_function_privilege('authenticated', f, 'execute') then
+      raise exception 'ABBRUCH: unerwartete Funktionsrechte auf %', f;
     end if;
     if not exists (select 1 from pg_proc p
                     where p.oid = f::regprocedure and p.prosecdef

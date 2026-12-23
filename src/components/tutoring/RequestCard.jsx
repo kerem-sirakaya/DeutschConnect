@@ -60,7 +60,7 @@ export default function RequestCard({ request, showEntryLink = true }) {
           {t('profiles.openProfile')}
         </Link>
       )}
-      {showEntryLink && (
+      {showEntryLink && (incoming || request.entryStatus === 'active') && (
         <Link to={`/tutoring/${request.entryId}`} className="text-link">
           {t(`tutoring.kind.${request.entryKind}`)}: {request.entrySubject} · {request.entryTopics}
         </Link>

@@ -103,7 +103,7 @@ export function filterTutoringEntries(entries, tab, filters = {}, language = 'de
     if (tab === 'offers' && (entry.kind !== 'offer' || entry.isOwn || entry.status !== 'active')) return false;
     if (tab === 'requests' && (entry.kind !== 'request' || entry.isOwn || entry.status !== 'active')) return false;
     if (tab === 'my' && !entry.isOwn) return false;
-    if (tab === 'saved' && !entry.isSaved) return false;
+    if (tab === 'saved' && (!entry.isSaved || entry.status !== 'active')) return false;
     if (lang && !entry.languages.includes(lang)) return false;
     if (format && entry.format !== format && entry.format !== 'either') return false;
     if (subject && normalizeSubject(entryText(entry, 'subject', language)) !== subject) return false;

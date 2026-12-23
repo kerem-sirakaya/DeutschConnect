@@ -119,6 +119,44 @@ von 008 und deckt spätere Module nicht ab. Es eignet sich hier nicht zur Gesamt
 `supabase db push`. Vor einer gesonderten Freigabe je Datei Schema, Objektkonflikte, Eigentümer,
 Rechte, Constraints und Wiederherstellung prüfen. Bei Abweichungen anhalten.
 
+### Freigabe und Durchführung für 011 → 012 → 013 → 017
+
+**Noch keine Ausführungsfreigabe.** Die Vorschau und die lokale Konfiguration geben keine
+Auskunft über die Herkunft der vorhandenen Konten oder die Wiederherstellbarkeit.
+
+1. Im Dashboard die Projekt-ID `zjwygmvzezjofoxaofhv` prüfen. Vor Tests die Herkunft der
+   bestehenden Daten durch den Projektverantwortlichen klären. Bei unklarer Herkunft den Bestand
+   unverändert lassen und eine getrennte Umgebung mit fiktiven Daten verwenden.
+2. Unter Database → Backups den letzten nutzbaren Wiederherstellungspunkt prüfen. Beim Audit
+   bot der Free-Tarif keinen an. Ohne Datenexport ist eine Option, nach eigener Kostenfreigabe
+   [verwaltete Backups](https://supabase.com/docs/guides/platform/backups) zu nutzen. Vor Änderungen
+   einen abgeschlossenen Sicherungslauf und die Wiederherstellungsberechtigung bestätigen.
+   Schreibzugriffe während des Sicherungs- und Migrationsfensters vermeiden. Den stündlichen
+   Archivierungsjob berücksichtigen. Keine persönlichen Daten, Schlüssel oder Dumps ins Repository.
+3. Nach separater Freigabe im Staging-SQL-Editor mit der Eigentümerrolle jeweils nur die vollständige
+   Datei aus `supabase/migrations/` ausführen. Jede hat eine eigene Transaktion und Selbstprüfung.
+   Vorher und nach jedem Schritt [staging_modules_verify.sql](../supabase/tests/staging_modules_verify.sql)
+   als reine Katalogprüfung verwenden. Vor dem ersten Schritt müssen die neuen Objekte fehlen.
+   Bei einem Teilbestand vorab anhalten. Nach jedem Schritt müssen alle Prüfungen bis einschließlich
+   dieses Schritts erfolgreich sein. Spätere Module bleiben bis zur Installation offen.
+
+| Datei | Neue Katalogprüfungen | Zusätzlicher Funktionstest mit freigegebenen fiktiven Konten |
+|---|---:|---|
+| `011_tutoring.sql` | 11 | A erstellt, B merkt und fragt an. Nach dem Schließen sieht nur A das Inserat. B behält die Anfrage ohne Inseratdetails und kann es nicht erneut merken. C hat keinen Zugriff auf die Anfrage. |
+| `012_profiles_stats.sql` | 6 | B sieht A standardmäßig nicht. Bei freigegebenem Profil mit Projekten ohne Schulfreigabe bleiben die Schulfelder im Profil und Projekt-JSON leer. Freigabe widerrufen und erneut prüfen. |
+| `013_project_members.sql` | 9 | Zwei parallele Anfragen derselben Person ergeben eine Anfrage und einmal DC022. Eine bestehende Mitgliedschaft bleibt erhalten. Nach Rücknahme der Veröffentlichung verschwinden Team und Mitgliedschaft aus fremden Ansichten. |
+| `017_game_leaderboards.sql` | 9 | Privater Bestwert bleibt unsichtbar. Opt-in zeigt den Vornamen, Ausschalten entfernt ihn aus beiden Listen. Die Profilfreigabe ist davon unabhängig. |
+
+4. Bei einem Fehler keine weitere Datei starten. Offene fehlgeschlagene Transaktion zurückrollen,
+   Katalogstand erneut prüfen. Ein früherer Commit bleibt bestehen. Für diese vier Module gibt es
+   keine geprüften Rückbauskripte. Nach einem Commit zuerst Tests stoppen und den Stand dokumentieren.
+   Wiederherstellung nur separat freigeben, da sie spätere Änderungen am ganzen Projekt verwerfen kann.
+
+**Datenschutzgrenze:** Die Profil- und Teamfunktionen filtern die Schulangabe. Bei veröffentlichten
+Ideen enthält die bestehende Ideen-API weiterhin `author_id` und `school_id`. Dadurch sind Rückschlüsse
+auf die Schule über ein anderes Modul möglich. Vor Echtdatenbetrieb muss diese Verknüpfung geklärt werden.
+Die vier Dateien ändern die bestehende Ideen-API nicht.
+
 ## 4. Fiktive Testkonten nach separater Freigabe
 
 | Konto | Schule | Zweck |

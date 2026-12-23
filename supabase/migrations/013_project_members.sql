@@ -4,13 +4,13 @@
 -- Ausführen NACH 001 und 012 (Supabase Dashboard -> SQL Editor -> Run), als Datenbank-
 -- Eigentümer (postgres). IMMER die ganze Datei ausführen (nichts markieren).
 -- Läuft als EINE Transaktion; Teil 5 prüft am Ende selbst, ob alles sicher ist –
--- sonst wird ALLES zurückgerollt. Kann gefahrlos mehrfach ausgeführt werden.
+-- sonst wird ALLES zurückgerollt. Vor einem erneuten Lauf Bestand und Abhängigkeiten prüfen.
 --
 -- STATUS: NUR IM REPOSITORY. NICHT ausgeführt. Erst Staging, dann Freigabe durch Ege.
 --
 -- Abhängigkeiten:
 --   * Pflicht: 001 (ideas, profiles). Ideen-Sichtbarkeit wie 004 v3 (Erlaubnisliste).
---   * Pflicht: 012 (profile_sharing) – nur für list_public_memberships(); Teil 0 prüft das.
+--   * Pflicht: 012 (profile_sharing) – Schule im Team und öffentliche Mitgliedschaften.
 --   * Unabhängig von 005–011 (kein is_admin(), kein archived_at, kein pg_cron, keine Nachhilfe).
 --
 -- Grundidee (wie in der Codex-Version von Kerem): Eine veröffentlichte Idee
@@ -86,7 +86,6 @@ declare
   uid uuid := auth.uid();
   v_author uuid;
   v_status text;
-  existing text;
 begin
   if uid is null then
     raise exception 'Nicht angemeldet' using errcode = '42501';
@@ -102,15 +101,15 @@ begin
     -- nicht veröffentlichte Ideen sind für andere unsichtbar → wie "nicht gefunden"
     raise exception 'Projekt nicht gefunden' using errcode = 'P0002';
   end if;
-  select m.status into existing from public.idea_members m
-   where m.idea_id = p_idea_id and m.user_id = uid for update;
-  if existing in ('requested', 'member') then
-    raise exception 'Besteht schon' using errcode = 'DC022';
-  end if;
+  -- Status unter der Zeilensperre des Upserts prüfen, auch bei zwei ersten Anfragen.
   insert into public.idea_members as m (idea_id, user_id, status, requested_at, decided_at)
   values (p_idea_id, uid, 'requested', now(), null)
   on conflict (idea_id, user_id) do update
-     set status = 'requested', requested_at = now(), decided_at = null;
+     set status = 'requested', requested_at = now(), decided_at = null
+   where m.status in ('declined', 'left');
+  if not found then
+    raise exception 'Besteht schon' using errcode = 'DC022';
+  end if;
   return 'requested';
 end;
 $$;
@@ -263,7 +262,8 @@ begin
   if uid is null then
     raise exception 'Nicht angemeldet' using errcode = '42501';
   end if;
-  select i.author_id into v_author from public.ideas i where i.id = p_idea_id;
+  select i.author_id into v_author from public.ideas i
+   where i.id = p_idea_id and i.status in ('collecting', 'review', 'planned');
   if not found then
     return;
   end if;
@@ -273,9 +273,12 @@ begin
     return;
   end if;
   return query
-    select m.user_id, p.first_name, p.school_id, m.status, m.requested_at
+    select m.user_id, p.first_name,
+           case when s.is_public and s.show_school then p.school_id end,
+           m.status, m.requested_at
       from public.idea_members m
       join public.profiles p on p.id = m.user_id
+      left join public.profile_sharing s on s.user_id = m.user_id
      where m.idea_id = p_idea_id
        and (m.status = 'member' or (m.status = 'requested' and v_author = uid))
      order by m.status, m.requested_at;
@@ -307,6 +310,7 @@ begin
       from public.idea_members m
       join public.ideas i on i.id = m.idea_id
      where m.user_id = uid and m.status in ('requested', 'member')
+       and i.status in ('collecting', 'review', 'planned')
      order by m.requested_at desc;
 end;
 $$;
@@ -329,7 +333,7 @@ begin
     raise exception 'Nicht angemeldet' using errcode = '42501';
   end if;
   return query
-    select i.id, i.title, i.summary, i.status, i.school_id
+    select i.id, i.title, i.summary, i.status, case when s.show_school then i.school_id end
       from public.idea_members m
       join public.ideas i on i.id = m.idea_id
       join public.profile_sharing s on s.user_id = m.user_id
@@ -369,6 +373,8 @@ begin
     raise exception 'ABBRUCH: RLS ist auf idea_members nicht aktiv';
   end if;
   if has_table_privilege('anon', 'public.idea_members', 'select,insert,update,delete')
+     or has_any_column_privilege('anon', 'public.idea_members', 'select,insert,update')
+     or has_any_column_privilege('authenticated', 'public.idea_members', 'select,insert,update')
      or has_table_privilege('authenticated', 'public.idea_members', 'select,insert,update,delete,truncate') then
     raise exception 'ABBRUCH: idea_members darf nur über Funktionen genutzt werden';
   end if;
@@ -380,8 +386,8 @@ begin
     'public.project_review_request(uuid,uuid,boolean)', 'public.project_get_overview(uuid)',
     'public.project_get_team(uuid)', 'public.project_my_memberships()', 'public.list_public_memberships(uuid)'
   ] loop
-    if has_function_privilege('anon', f, 'execute') then
-      raise exception 'ABBRUCH: anon darf % ausführen', f;
+    if has_function_privilege('anon', f, 'execute') or not has_function_privilege('authenticated', f, 'execute') then
+      raise exception 'ABBRUCH: unerwartete Funktionsrechte auf %', f;
     end if;
     if not exists (select 1 from pg_proc p
                     where p.oid = f::regprocedure and p.prosecdef

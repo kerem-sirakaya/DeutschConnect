@@ -7,7 +7,7 @@
 --   Teil 0 bricht ab, wenn 001 fehlt.
 -- IMMER die ganze Datei ausführen (nichts markieren).
 -- Läuft als EINE Transaktion; Teil 7 prüft am Ende selbst, ob alles sicher ist –
--- sonst wird ALLES zurückgerollt. Kann gefahrlos mehrfach ausgeführt werden.
+-- sonst wird ALLES zurückgerollt. Vor einem erneuten Lauf Bestand und Abhängigkeiten prüfen.
 --
 -- STATUS: NUR IM REPOSITORY. Diese Datei wurde NICHT auf eine Datenbank angewendet.
 --         Vor dem Ausführen: Freigabe durch Ege, zuerst auf einer Kopie/Staging testen.
@@ -70,6 +70,10 @@ as $$
     or p_text ~ '(\d[\s/()-]*){9,}',
     false);
 $$;
+
+-- Die CHECK-Constraints laufen auch bei direkten INSERTs und UPDATEs der App.
+revoke execute on function public.dc_has_contact_data(text) from public, anon, authenticated;
+grant execute on function public.dc_has_contact_data(text) to authenticated;
 
 -- -----------------------------------------------------------------------------
 -- 2) Tabellen
@@ -188,14 +192,30 @@ create policy "tutoring: eigene löschen" on public.tutoring_entries
 -- sie prüfen selbst, wer beteiligt ist.
 drop policy if exists "tutoring_requests: beteiligte lesen" on public.tutoring_requests;
 
--- Merken: nur eigene Einträge in der Merkliste.
-grant select, insert, delete on public.tutoring_saves to authenticated;
+-- Die Policy braucht Status und Eigentümer, die nicht direkt lesbar sind.
+create or replace function public.tutoring_can_save(p_entry_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1 from public.tutoring_entries e
+    where e.id = p_entry_id and e.status = 'active' and e.owner_id <> auth.uid()
+  );
+$$;
+revoke execute on function public.tutoring_can_save(uuid) from public, anon, authenticated;
+grant execute on function public.tutoring_can_save(uuid) to authenticated;
+
+grant select, delete on public.tutoring_saves to authenticated;
+grant insert (entry_id, user_id) on public.tutoring_saves to authenticated;
 
 drop policy if exists "tutoring_saves: eigene" on public.tutoring_saves;
 create policy "tutoring_saves: eigene" on public.tutoring_saves
   for all to authenticated
   using (user_id = (select auth.uid()))
-  with check (user_id = (select auth.uid()));
+  with check (user_id = (select auth.uid()) and public.tutoring_can_save(entry_id));
 
 -- -----------------------------------------------------------------------------
 -- 4) Liste der Einträge (mit Merk-/Anfragestatus, ohne fremde Namen)
@@ -232,9 +252,6 @@ begin
            else 0 end
     from public.tutoring_entries e
     where e.status = 'active' or e.owner_id = uid
-       -- eigene gemerkte oder angefragte Einträge bleiben sichtbar, auch wenn geschlossen
-       or exists (select 1 from public.tutoring_saves s where s.entry_id = e.id and s.user_id = uid)
-       or exists (select 1 from public.tutoring_requests r where r.entry_id = e.id and r.sender_id = uid)
     order by e.created_at desc;
 end;
 $$;
@@ -262,7 +279,8 @@ begin
   if p_message is null or char_length(btrim(p_message)) not between 10 and 600 then
     raise exception 'Nachricht 10–600 Zeichen' using errcode = '22023';
   end if;
-  select * into entry from public.tutoring_entries where id = p_entry_id for share;
+  select * into entry from public.tutoring_entries
+   where id = p_entry_id and (status = 'active' or owner_id = uid) for share;
   if not found then
     raise exception 'Eintrag nicht gefunden' using errcode = 'P0002';
   end if;
@@ -289,7 +307,11 @@ begin
 
   insert into public.tutoring_requests (entry_id, sender_id, message)
   values (p_entry_id, uid, btrim(p_message))
+  on conflict (entry_id, sender_id) do nothing
   returning id into new_id;
+  if not found then
+    raise exception 'Anfrage existiert bereits' using errcode = 'DC013';
+  end if;
   return new_id;
 end;
 $$;
@@ -390,7 +412,7 @@ begin
     -- Eingehend: Ich habe den Eintrag erstellt → ich sehe den Vornamen der absendenden Person.
     select r.id, r.entry_id, 'incoming'::text,
            e.kind, e.subject, e.topics, e.status,
-           p.first_name, p.school_id,
+           p.first_name, null::text,
            r.message, r.status, r.response_note, r.created_at, r.responded_at, r.sender_id
       from public.tutoring_requests r
       join public.tutoring_entries e on e.id = r.entry_id
@@ -399,8 +421,11 @@ begin
     union all
     -- Ausgehend: Den Vornamen der erstellenden Person erst nach der Annahme zeigen.
     select r.id, r.entry_id, 'outgoing'::text,
-           e.kind, e.subject, e.topics, e.status,
-           case when r.status = 'accepted' then p.first_name else null end, e.school_id,
+           case when e.status = 'active' then e.kind end,
+           case when e.status = 'active' then e.subject end,
+           case when e.status = 'active' then e.topics end, e.status,
+           case when r.status = 'accepted' then p.first_name else null end,
+           case when e.status = 'active' then e.school_id end,
            r.message, r.status, r.response_note, r.created_at, r.responded_at,
            case when r.status = 'accepted' then e.owner_id else null end
       from public.tutoring_requests r
@@ -441,11 +466,21 @@ begin
              where c.oid = ('public.' || t)::regclass) then
       raise exception 'ABBRUCH: RLS ist auf % nicht aktiv', t;
     end if;
-    if has_table_privilege('anon', 'public.' || t, 'select') then
-      raise exception 'ABBRUCH: anon darf % lesen', t;
+    if has_table_privilege('anon', 'public.' || t, 'select,insert,update,delete,truncate')
+       or has_any_column_privilege('anon', 'public.' || t, 'select,insert,update') then
+      raise exception 'ABBRUCH: anon hat Rechte auf %', t;
     end if;
   end loop;
-  if has_table_privilege('authenticated', 'public.tutoring_requests', 'select,insert,update,delete') then
+  if exists (select 1 from pg_policies where schemaname = 'public'
+    and (tablename = 'tutoring_requests'
+      or (tablename = 'tutoring_saves' and policyname <> 'tutoring_saves: eigene')
+      or (tablename = 'tutoring_entries' and policyname not in (
+        'tutoring: aktive oder eigene lesen', 'tutoring: eigene anlegen',
+        'tutoring: eigene bearbeiten', 'tutoring: eigene löschen')))) then
+    raise exception 'ABBRUCH: unerwartete Nachhilfe-Policy';
+  end if;
+  if has_table_privilege('authenticated', 'public.tutoring_requests', 'select,insert,update,delete,truncate')
+     or has_any_column_privilege('authenticated', 'public.tutoring_requests', 'select,insert,update') then
     raise exception 'ABBRUCH: tutoring_requests darf nur über Funktionen genutzt werden';
   end if;
   if has_column_privilege('authenticated', 'public.tutoring_entries', 'owner_id', 'select')
@@ -456,16 +491,26 @@ begin
      or has_column_privilege('authenticated', 'public.tutoring_entries', 'status', 'insert') then
     raise exception 'ABBRUCH: created_at/status dürfen beim Anlegen nicht gesetzt werden';
   end if;
-  if (select p.prosecdef from pg_proc p where p.oid = 'public.tutoring_list_entries()'::regprocedure) is not true then
-    raise exception 'ABBRUCH: tutoring_list_entries muss SECURITY DEFINER sein';
-  end if;
   if has_column_privilege('authenticated', 'public.tutoring_entries', 'owner_id', 'update')
      or has_column_privilege('authenticated', 'public.tutoring_entries', 'school_id', 'update') then
     raise exception 'ABBRUCH: owner_id/school_id dürfen nicht änderbar sein';
   end if;
-  if has_function_privilege('anon', 'public.tutoring_list_entries()', 'execute') then
-    raise exception 'ABBRUCH: anon darf tutoring_list_entries ausführen';
+  if has_column_privilege('authenticated', 'public.tutoring_saves', 'created_at', 'insert')
+     or has_any_column_privilege('authenticated', 'public.tutoring_saves', 'update') then
+    raise exception 'ABBRUCH: unerwartete Rechte auf tutoring_saves';
   end if;
+  foreach t in array array['public.dc_has_contact_data(text)', 'public.tutoring_can_save(uuid)',
+    'public.tutoring_list_entries()', 'public.tutoring_list_requests()',
+    'public.tutoring_send_request(uuid,text)', 'public.tutoring_respond_request(uuid,boolean,text)',
+    'public.tutoring_withdraw_request(uuid)'] loop
+    if has_function_privilege('anon', t, 'execute')
+       or not has_function_privilege('authenticated', t, 'execute')
+       or not exists (select 1 from pg_proc p where p.oid = t::regprocedure
+                      and p.proconfig = array['search_path=""']
+                      and p.prosecdef = (t <> 'public.dc_has_contact_data(text)')) then
+      raise exception 'ABBRUCH: unerwartete Funktionsrechte auf %', t;
+    end if;
+  end loop;
   if not public.dc_has_contact_data('schreib mir: a.b@example.org')
      or not public.dc_has_contact_data('0532 123 45 67')
      or public.dc_has_contact_data('Am 12.11.2026 von 14:00-16:00 Uhr, Klasse 10') then

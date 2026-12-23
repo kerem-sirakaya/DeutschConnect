@@ -4,7 +4,7 @@
 -- Ausführen NACH 001 (Supabase Dashboard -> SQL Editor -> Run), als Datenbank-
 -- Eigentümer (postgres). IMMER die ganze Datei ausführen (nichts markieren).
 -- Läuft als EINE Transaktion; Teil 6 prüft am Ende selbst, ob alles sicher ist –
--- sonst wird ALLES zurückgerollt. Kann gefahrlos mehrfach ausgeführt werden.
+-- sonst wird ALLES zurückgerollt. Vor einem erneuten Lauf Bestand und Abhängigkeiten prüfen.
 --
 -- STATUS: NUR IM REPOSITORY. NICHT ausgeführt. Vor dem Ausführen: Freigabe durch Ege,
 --         zuerst auf Staging testen (wie 011).
@@ -45,7 +45,8 @@ begin;
 do $$
 begin
   if to_regclass('public.profiles') is null or to_regclass('public.ideas') is null
-     or to_regclass('public.event_registrations') is null or to_regclass('public.idea_supports') is null then
+     or to_regclass('public.events') is null or to_regclass('public.event_registrations') is null
+     or to_regclass('public.idea_supports') is null then
     raise exception 'ABBRUCH: Bitte zuerst Migration 001 ausführen.';
   end if;
 end;
@@ -284,7 +285,8 @@ begin
            case when coalesce(s.show_projects, false) then
              coalesce((select jsonb_agg(jsonb_build_object(
                          'id', i.id, 'title', i.title, 'summary', i.summary, 'status', i.status,
-                         'school_id', i.school_id, 'topics', i.topics, 'created_at', i.created_at)
+                         'school_id', case when s.show_school then i.school_id end,
+                         'topics', i.topics, 'created_at', i.created_at)
                        order by i.created_at desc)
                          from public.ideas i
                         where i.author_id = p.id and i.status in ('collecting', 'review', 'planned')),
@@ -337,7 +339,20 @@ begin
   if not (select c.relrowsecurity from pg_class c where c.oid = 'public.profile_sharing'::regclass) then
     raise exception 'ABBRUCH: RLS ist auf profile_sharing nicht aktiv';
   end if;
-  if has_table_privilege('anon', 'public.profile_sharing', 'select,insert,update,delete') then
+  if exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'profile_sharing'
+              and policyname <> 'profile_sharing: eigene lesen') then
+    raise exception 'ABBRUCH: unerwartete Policy auf profile_sharing';
+  end if;
+  if (select count(*) from pg_attribute a
+      join pg_attrdef d on d.adrelid = a.attrelid and d.adnum = a.attnum
+      where a.attrelid = 'public.profile_sharing'::regclass
+        and a.attname in ('is_public', 'show_school', 'show_interests', 'show_projects', 'show_activity')
+        and a.attnotnull and a.atttypid = 'boolean'::regtype
+        and pg_get_expr(d.adbin, d.adrelid) = 'false') <> 5 then
+    raise exception 'ABBRUCH: Profilfreigaben müssen standardmäßig ausgeschaltet sein';
+  end if;
+  if has_table_privilege('anon', 'public.profile_sharing', 'select,insert,update,delete,truncate')
+     or has_any_column_privilege('anon', 'public.profile_sharing', 'select,insert,update') then
     raise exception 'ABBRUCH: anon hat Rechte auf profile_sharing';
   end if;
   if has_table_privilege('authenticated', 'public.profile_sharing', 'insert,update,delete,truncate')
@@ -345,7 +360,7 @@ begin
     raise exception 'ABBRUCH: profile_sharing darf nur über save_profile_sharing() geändert werden';
   end if;
   -- profiles bleibt privat: anon darf nichts, und die Policy aus 001 ist unverändert die einzige Lese-Policy
-  if has_table_privilege('anon', 'public.profiles', 'select') then
+  if has_any_column_privilege('anon', 'public.profiles', 'select') then
     raise exception 'ABBRUCH: anon darf profiles lesen';
   end if;
   if exists (select 1 from pg_policies
@@ -359,8 +374,10 @@ begin
     if has_function_privilege('anon', f, 'execute') then
       raise exception 'ABBRUCH: anon darf % ausführen', f;
     end if;
-    if (select p.prosecdef from pg_proc p where p.oid = f::regprocedure) is not true then
-      raise exception 'ABBRUCH: % muss SECURITY DEFINER sein', f;
+    if not has_function_privilege('authenticated', f, 'execute')
+       or not exists (select 1 from pg_proc p where p.oid = f::regprocedure
+                      and p.prosecdef and p.proconfig = array['search_path=""']) then
+      raise exception 'ABBRUCH: unerwartete Funktionsrechte auf %', f;
     end if;
   end loop;
 end;
