@@ -42,6 +42,11 @@ function failure(problem) {
   return { ok: false, problems: [problem], stagingHost: null, env: null };
 }
 
+export function isProjectPublishableKey(key) {
+  return typeof key === 'string' && /^sb_publishable_[A-Za-z0-9_-]{31}$/.test(key) &&
+    !/service_role|sb_secret_/i.test(key);
+}
+
 export function checkStagingEnv(staging = {}) {
   if (!staging || Object.keys(staging).some((name) => !allowed.includes(name))) {
     return failure('Nur die dokumentierten Staging-Variablen sind erlaubt.');
@@ -53,8 +58,7 @@ export function checkStagingEnv(staging = {}) {
     return failure('VITE_SUPABASE_URL muss exakt die freigegebene HTTPS-Staging-URL sein.');
   }
   // Format des Projekts. Keine JWTs (auch kein service_role), Secrets oder Platzhalter.
-  if (typeof key !== 'string' || !/^sb_publishable_[A-Za-z0-9_-]{31}$/.test(key) ||
-      /service_role|sb_secret_/i.test(key)) {
+  if (!isProjectPublishableKey(key)) {
     return failure('VITE_SUPABASE_PUBLISHABLE_KEY fehlt oder hat ein ungültiges Format.');
   }
   if (signup !== undefined && signup !== 'true' && signup !== 'false') {

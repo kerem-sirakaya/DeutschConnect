@@ -23,6 +23,35 @@ Unter Settings → Environment Variables für Production nur `VITE_SUPABASE_URL`
 oben vergleichen. Bereits gebaute Deployments können ältere Werte enthalten. Bei einer Abweichung
 anhalten und die Zuordnung erneut prüfen. Keine Keys anzeigen, kopieren oder in Prüfberichte aufnehmen.
 
+### Vercel-Build vor dem ersten Push prüfen
+
+Im Vercel-Projekt muss das Root Directory auf den Ordner mit `vercel.json` und `package.json` zeigen.
+Das Feld [buildCommand](https://vercel.com/docs/project-configuration/vercel-json#buildcommand)
+hat Vorrang vor dem Dashboard-Befehl. Es startet `npm run build:vercel`.
+Die [Systemvariablen](https://vercel.com/docs/environment-variables/system-environment-variables)
+müssen beim Build verfügbar sein („Automatically expose System Environment Variables“ prüfen).
+`VERCEL=1` und `VERCEL_ENV` von Vercel bereitstellen lassen. Ein vorhandenes `VERCEL_TARGET_ENV`
+muss mit `VERCEL_ENV` übereinstimmen. Andere oder fehlende Ziele brechen den Build ab.
+
+| Variable / Verhalten | Production | Preview |
+|---|---|---|
+| `VERCEL_ENV` | `production` | `preview` |
+| Vite-Modus | `public` | `staging` |
+| `VITE_SUPABASE_URL` | `https://ycyqdqmiawhzzrduxupe.supabase.co` | `https://zjwygmvzezjofoxaofhv.supabase.co` |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` | Publishable Key von ConnectED Production Project | Publishable Key von ConnectED Staging |
+| `VITE_ENABLE_SIGNUP` | bestehenden Wert `true` oder `false` beibehalten | zwingend `false` |
+
+Die drei VITE-Werte getrennt je Umgebung prüfen, einschließlich branchspezifischer und geteilter
+Variablen. Keine gemeinsamen Zugangsdaten über „All Environments“. Weder `DC_STAGING_ENV_FILE`
+noch `VITE_DC_TARGET` im Deployment setzen. Die Builds nutzen keine lokalen Env-Dateien.
+Die Formatprüfung kann die Zugehörigkeit eines Publishable Keys zu einem Projekt nicht belegen.
+Beide Werte vertraulich mit den jeweiligen Supabase-Projekteinstellungen abgleichen.
+Das Signup-Flag steuert das Formular. Die Auth-Einstellungen in Supabase bleiben unverändert.
+
+Vor dem Push prüfen, dass der Feature-Branch eine Preview erzeugt. Nach dem Build im JavaScript
+den Staging-Host und das STAGING-Kennzeichen prüfen und den Produktionshost ausschließen.
+Eine Staging-Preview nie zu Production hochstufen. Production benötigt einen eigenen Build.
+
 ## 2. Staging lokal prüfen
 
 1. Im Projektstamm die von Git ignorierte Datei `.env.staging.local` verwenden. Der Platzhalter muss

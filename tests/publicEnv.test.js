@@ -144,7 +144,7 @@ test('vite.config.js: Modus „public“ nutzt nur geprüfte Werte, leeren envDi
   const config = readFileSync(new URL('../vite.config.js', import.meta.url), 'utf8');
   assert.match(config, /mode === 'public'/);
   assert.match(config, /loadPublicEnv\(root\)/);
-  assert.match(config, /plugins: \[react\(\), verifyPublicBundle\(\)\]/);
+  assert.match(config, /plugins: \[react\(\), verifyBundle\(\)\]/);
   assert.match(config, /envDir: emptyEnvDir/);
   const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
   assert.equal(pkg.scripts['build:public'], 'vite build --mode public');

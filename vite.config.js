@@ -1,8 +1,9 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { fileURLToPath } from 'node:url';
-import { loadStagingEnv } from './scripts/stagingEnv.mjs';
-import { checkPublicBundle, loadPublicEnv } from './scripts/publicEnv.mjs';
+import { loadStagingEnv, STAGING_URL } from './scripts/stagingEnv.mjs';
+import { APPROVED_PUBLIC_HOST, checkPublicBundle, loadPublicEnv } from './scripts/publicEnv.mjs';
+import { vercelBuildConfig } from './scripts/vercelEnv.mjs';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 // Ordner OHNE .env-Dateien: So lädt Vite weder .env.local (alt: Live) noch andere Dateien still dazu.
@@ -11,13 +12,20 @@ const defineEnv = (env) =>
   Object.fromEntries(Object.entries(env).map(([name, value]) => [`import.meta.env.${name}`, JSON.stringify(value)]));
 
 /** Nach dem Bauen: freigegebener Host vorhanden, altes Live-Projekt / STAGING-Kennzeichen / Secret nicht. */
-function verifyPublicBundle() {
+function verifyBundle(staging = false) {
   return {
-    name: 'connected-verify-public-bundle',
+    name: 'connected-verify-bundle',
     generateBundle(_options, bundle) {
       const code = Object.values(bundle)
         .map((file) => (file.type === 'chunk' ? file.code : ''))
         .join('\n');
+      if (staging) {
+        if (!code.includes(STAGING_URL) || code.includes(APPROVED_PUBLIC_HOST) ||
+            !code.includes('demo-pill--staging') || /sb_secret_[A-Za-z0-9]/.test(code)) {
+          this.error('Staging-Bundle hat die Zielprüfung nicht bestanden.');
+        }
+        return;
+      }
       const problems = checkPublicBundle(code);
       if (problems.length) this.error(`Öffentlicher Build abgebrochen:\n  - ${problems.join('\n  - ')}`);
     },
@@ -26,6 +34,9 @@ function verifyPublicBundle() {
 
 // https://vite.dev/config/
 export default defineConfig(({ command, mode, isPreview }) => {
+  const vercel = command === 'build' && (process.env.VERCEL || process.env.VERCEL_ENV !== undefined)
+    ? vercelBuildConfig(process.env) : null;
+  if (vercel && mode !== vercel.mode) throw new Error('Build-Modus widerspricht dem Vercel-Ziel.');
   if (mode === 'public') {
     // ÖFFENTLICHER BUILD (npm run build bzw. build:public): nur das freigegebene Supabase-Projekt,
     // kein STAGING-Kennzeichen. Werte aus Umgebungsvariablen (Hoster: Pflicht) oder lokal aus
@@ -38,7 +49,7 @@ export default defineConfig(({ command, mode, isPreview }) => {
       `[Öffentlich] Supabase-Projekt: ${report.host} · Quelle: ${report.source}${report.hosted ? ' (gehostet)' : ''} (.env.local wird NICHT geladen)`,
     );
     return {
-      plugins: [react(), verifyPublicBundle()],
+      plugins: [react(), verifyBundle()],
       // Die Sitzung wird sofort geprüft. Das SDK kann bei reinen UI-Updates im Cache bleiben.
       build: {
         rollupOptions: {
@@ -83,16 +94,16 @@ export default defineConfig(({ command, mode, isPreview }) => {
 
   // Preview würde ein vorhandenes dist/ mit unbekanntem Ziel ausliefern.
   if (isPreview) throw new Error('Staging-Preview gesperrt. Bitte npm run dev:staging verwenden.');
-  // STAGING: Nur die geprüfte Datei, auch bei DC_STAGING_ENV_FILE.
+  // Nur Vercel Preview nutzt geprüfte Prozesswerte. Lokal bleibt die Datei Pflicht.
   // Vite würde sonst zusätzlich .env.local laden und fehlende Werte still daraus nehmen.
   // Deshalb: envDir auf einen Ordner ohne .env-Dateien und die geprüften Werte selbst einsetzen.
-  const report = loadStagingEnv(root);
+  const report = vercel ? vercel.staging : loadStagingEnv(root);
   if (!report.ok) {
     throw new Error(`Staging-Start abgebrochen:\n  - ${report.problems.join('\n  - ')}`);
   }
   console.info(`[Staging] Ziel lokal geprüft: ${report.stagingHost} (kein Verbindungstest)`);
   return {
-    plugins: [react()],
+    plugins: [react(), verifyBundle(true)],
     envDir: emptyEnvDir,
     envPrefix: [], // Keine weiteren VITE_* aus der Shell im Browser veröffentlichen.
     define: defineEnv(report.env),
