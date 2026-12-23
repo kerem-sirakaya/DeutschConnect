@@ -81,17 +81,20 @@ export default defineConfig(({ command, mode, isPreview }) => {
     };
   }
 
-  // STAGING (npm run dev:staging): NUR .env.staging.local verwenden.
-  // Vite würde sonst zusätzlich .env.local (LIVE) laden und fehlende Werte still daraus nehmen.
+  // Preview würde ein vorhandenes dist/ mit unbekanntem Ziel ausliefern.
+  if (isPreview) throw new Error('Staging-Preview gesperrt. Bitte npm run dev:staging verwenden.');
+  // STAGING: Nur die geprüfte Datei, auch bei DC_STAGING_ENV_FILE.
+  // Vite würde sonst zusätzlich .env.local laden und fehlende Werte still daraus nehmen.
   // Deshalb: envDir auf einen Ordner ohne .env-Dateien und die geprüften Werte selbst einsetzen.
   const report = loadStagingEnv(root);
   if (!report.ok) {
     throw new Error(`Staging-Start abgebrochen:\n  - ${report.problems.join('\n  - ')}`);
   }
-  console.info(`[Staging] Supabase-Projekt: ${report.stagingHost} (.env.local wird NICHT geladen)`);
+  console.info(`[Staging] Ziel lokal geprüft: ${report.stagingHost} (kein Verbindungstest)`);
   return {
     plugins: [react()],
     envDir: emptyEnvDir,
+    envPrefix: [], // Keine weiteren VITE_* aus der Shell im Browser veröffentlichen.
     define: defineEnv(report.env),
   };
 });

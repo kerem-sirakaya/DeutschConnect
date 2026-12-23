@@ -1,99 +1,96 @@
-# Staging-Ablauf – DeutschConnect-Staging
+# Connected – Staging sicher vorbereiten
 
-Ziel: Migrationen 011–013 und die neuen Funktionen **zum ersten Mal gegen eine echte Datenbank** testen –
-in einem eigenen Supabase-Projekt, **nie** im Live-Projekt.
+**Phase 0 ist eine lokale Prüfung.** Keine Migration, kein SQL-Test und keine Änderung an Supabase oder Vercel.
+Vor Schreibtests müssen die Umgebung, ausschließlich fiktive Testdaten und ein Wiederherstellungsweg bestätigt sein.
 
-Rollen: **Ege** legt das Projekt an, trägt `.env.staging.local` ein und führt SQL im Dashboard aus.
-**Claude** prüft die Verbindung, führt **kein** SQL aus und testet danach die App im Staging-Modus.
-Nie nötig und nie anfordern: Datenbank-Passwort, `service_role`-/secret-Key.
+## 1. Projektidentität
 
----
+Am 23.12.2026 wurden die Projektnamen und IDs in den allgemeinen Supabase-Einstellungen verglichen.
+Der ausgelieferte JavaScript-Build von [connected-neon.vercel.app](https://connected-neon.vercel.app)
+enthielt den unten genannten Produktionshost. Die App wurde dabei nicht ausgeführt.
 
-## 1. Projekt + Zugang (Ege)
-
-1. Supabase → neues Projekt **DeutschConnect-Staging** (eigenes Projekt, nicht ein Branch des Live-Projekts).
-   Beim Anlegen die **Data API aktiviert lassen** (Standard) – sonst erreicht die App die Datenbank nicht.
-2. Project Settings → API Keys → **Project URL** und **publishable Key** kopieren.
-3. Im Projektordner `.env.staging.local` anlegen (steht in `.gitignore`):
-
-   ```
-   VITE_SUPABASE_URL=https://<staging-ref>.supabase.co
-   VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
-   VITE_ENABLE_SIGNUP=true
-   ```
-
-4. `.env.local` (Live) **nicht** ändern.
-
-## 2. Verbindung prüfen (Claude, vor jeder Datenbank-Arbeit)
-
-| Schritt | Erwartung |
-|---|---|
-| `npm run check:staging` | „OK“, Host = `<staging-ref>.supabase.co`, „Unterscheidet sich von .env.local: ja“ |
-| Staging-Build prüfen | Bundle enthält den Staging-Host, **nicht** den Live-Host |
-| `npm run dev:staging` | Konsole: `[Staging] Supabase-Projekt: <staging-ref>…`, oben rechts „STAGING“ |
-| Konsole im Browser | `[Supabase] Verbunden ✓ … RLS blockiert anonyme Zugriffe` bzw. „Tabellen fehlen“ vor den Migrationen |
-
-## 3. Migrationen (Ege, SQL Editor von **DeutschConnect-Staging**)
-
-> **Stand Staging (laut Ege, 2026-11-09): 001–007, 010, 011, 012, 013 erfolgreich ausgeführt.**
-> 008 und 009 bewusst ausgelassen. `admin_get_overview_stats()` existiert, Admin-Statistik funktioniert.
-> **Keine dieser Dateien erneut ausführen.** Die Tabelle unten bleibt nur als Nachweis der Reihenfolge.
->
-> **Nachtrag (laut Ege, 2026-11-10 – von Claude NICHT geprüft):** zusätzlich `014_chat.sql` und `020_chat_read_state.sql`
-> ausgeführt. Welche 014-Fassung dort läuft, ist unbestätigt → **014 und 020 nicht erneut ausführen**, sondern zuerst
-> prüfen (z. B. ob `chat_create_project_room`, `chat_load_messages` und `chat_mark_read` existieren).
-> `staging_verify.sql` prüft nur bis 013. 017, 018, 019 sind **nicht** ausgeführt.
-
-Jede Datei **komplett** öffnen, einfügen, **Run**. Oben im Dashboard vorher prüfen, dass das Staging-Projekt
-ausgewählt ist. Bricht eine Datei mit `ABBRUCH: …` ab, wurde nichts geändert → Meldung an Claude, **nicht** weitermachen.
-
-**Unklar, ob eine Datei gelaufen ist?** Nicht erneut ausführen, sondern `staging_verify.sql` laufen lassen und das
-Ergebnis an Claude geben. Grund: z. B. `001` legt Tabellen ohne `if not exists` an und bricht bei einem zweiten
-Lauf ab; andere Dateien sind wiederholbar – das wird im Einzelfall geprüft.
-
-| # | Datei | Hinweis |
+| Rolle | Supabase-Projekt | Endpunkt |
 |---|---|---|
-| 1 | `001_initial_schema.sql` | legt Schulen `ers` + `anka` an |
-| 2 | `002_restrict_registration_update.sql` | |
-| 3 | `003_public_school_info.sql` | |
-| 4 | `004_ideas_moderation.sql` | **v3** (Repo-Datei seit `c15bfdf`) – sonst bricht 006 ab |
-| 5 | `005_admin_role.sql` | |
-| 6 | `006_admin_events_ideas.sql` | große Selbstprüfung; prüft 004 v3 zeichengenau |
-| 7 | `007_admin_delete_idea.sql` | |
-| – | 008, 009 | **nicht** ausführen (bewusst ausgelassen) |
-| 7b | `010_admin_overview_stats.sql` | auf Staging **ausgeführt** (Ege, 2026-11-09) – unabhängig von 008, braucht 005 + 006 |
-| 8 | `011_tutoring.sql` | |
-| 9 | `012_profiles_stats.sql` | |
-| 10 | `013_project_members.sql` | braucht 012 |
-| 11 | `017_game_leaderboards.sql` | **NEU, noch nicht ausgeführt** – Bestenlisten Papierflug/Brückenläufer; braucht 001 + 012, **nicht** 014–016 |
-| 12 | `014_chat.sql` | **laut Ege ausgeführt (nicht geprüft)** – Chatroom inkl. Projekt-/Eventgruppen; braucht 001, 005, 011, 012, 013. Danach ist der Chat **aus**. Details: [CHATROOM.md](CHATROOM.md) |
-| 13 | `020_chat_read_state.sql` | **laut Ege ausgeführt (nicht geprüft)** – Lesestand/„ungelesen“; braucht 014. Rückbau: `supabase/rollback/020_chat_read_state_rollback.sql` |
-| 14 | `018_event_auto_delete.sql` | **nicht ausgeführt** – Events automatisch löschen; braucht **008** (auf Staging bewusst ausgelassen → vorher entscheiden) und, falls Chat genutzt wird, 014. Details: [EVENT_EXPIRATION.md](EVENT_EXPIRATION.md) |
-| 15 | `019_event_auto_delete_cron.sql` | **nicht ausgeführt** – pg_cron jede Minute; nach 018; entfernt den Job aus 009 (009 ist dann nicht mehr nötig) |
+| Staging | ConnectED Staging | `https://zjwygmvzezjofoxaofhv.supabase.co` |
+| Produktion | ConnectED Production Project | `https://ycyqdqmiawhzzrduxupe.supabase.co` |
 
-Danach **`supabase/tests/staging_verify.sql`** ausführen (nur lesen) → alle Zeilen `ok = true`
-(außer „mindestens 1 Admin“, das kommt in Schritt 4).
+Ältere Unterlagen bezeichnen das heutige Staging als früheres Live-Projekt. Die Namen der lokalen
+Env-Dateien und die Supabase-Bezeichnung des Hauptbranches reichen zur Zuordnung nicht aus.
 
-**Nach 017:** `supabase/tests/017_leaderboard_test.sql` mit drei Testkonten (A, B, C) ausführen. Der Test endet
-absichtlich mit `ERROR: TESTERGEBNIS …` und rollt alles zurück; alle Zeilen L1–L22 (inkl. L7b, L7c, L13b: abgelehnte Runde ist verbraucht) müssen `OK` sein.
+**Noch manuell gegenprüfen.** Die privaten Vercel-Metadaten waren nicht zugänglich.
+Im Vercel-Projekt das aktuell aktive Production-Deployment und dessen Domain prüfen.
+Unter Settings → Environment Variables für Production nur `VITE_SUPABASE_URL` mit dem Produktionsendpunkt
+oben vergleichen. Bereits gebaute Deployments können ältere Werte enthalten. Bei einer Abweichung
+anhalten und die Zuordnung erneut prüfen. Keine Keys anzeigen, kopieren oder in Prüfberichte aufnehmen.
 
-**Nach 014 (Chat):** `supabase/tests/014_chat_test.sql` mit **fünf** Testkonten ausführen: A, B, C (Schüler:innen),
-MOD (normales Konto, wird im Test kurz Moderator:in) und ADM (Admin aus Schritt 4). Endet absichtlich mit
-`ERROR: TESTERGEBNIS …`, rollt alles zurück; **alle** Zeilen müssen `OK` sein (lokal: 141 OK, 0 FEHL).
-Notabschaltung jederzeit: `update public.chat_config set enabled = false where id = 1;`
-Rückbau (löscht alle Chat-Daten): `supabase/rollback/014_chat_rollback.sql`.
+## 2. Staging lokal prüfen
 
-Weitere SQL-Tests (alle rollen zurück bzw. arbeiten nur mit Test-Events; Konten jeweils im Dateikopf eintragen):
+1. Im Projektstamm die von Git ignorierte Datei `.env.staging.local` verwenden. Der Platzhalter muss
+   lokal durch den Publishable Key des **Staging-Projekts** ersetzt werden.
 
-| Test | Wann | Konten | lokal (Wegwerf-PostgreSQL) |
-|---|---|---|---|
-| `014_chat_room_access_test.sql` | nach 014 | A, B, C (normal); es muss ein **anderes** Admin-Konto geben | 23 OK |
-| `014_group_approval_test.sql` | nach 014 – Gruppen erst nach Admin-Freigabe | A (normal), MOD (wird kurz Moderator:in), ADM (Admin) | 16 OK |
-| `020_chat_read_state_test.sql` | nach 014 + 020 – **mit `psql`**, nicht im SQL Editor (siehe Dateikopf) | A, B, C (normal) + anderes Admin-Konto | lokal gelaufen, Ergebnis nicht in der Doku festgehalten |
-| `008_event_expiry_rules_test.sql` | nur wenn 008 ausgeführt wird | A (Admin), B (normal) | 17 OK |
-| `018_event_auto_delete_test.sql` | nach 018 | A (Admin), B, C (normal) | 29 OK |
+   ```dotenv
+   VITE_SUPABASE_URL=https://zjwygmvzezjofoxaofhv.supabase.co
+   VITE_SUPABASE_PUBLISHABLE_KEY=<Publishable Key aus ConnectED Staging>
+   VITE_ENABLE_SIGNUP=false
+   ```
 
-## 4. Testkonten (Ege, nur fiktive Inhalte)
+2. Nur diese drei Variablen verwenden. URL und Key sind Pflicht. Die Registrierung bleibt ohne
+   `VITE_ENABLE_SIGNUP` aus. Bei Angabe sind nur `true` und `false` zulässig. Keine JWTs,
+   Service-Role- oder Secret-Keys verwenden. Das geprüfte Projektformat ist `sb_publishable_`
+   mit 31 nachfolgenden Zeichen aus Buchstaben, Ziffern, Bindestrich und Unterstrich.
+3. `DC_STAGING_ENV_FILE` kann eine andere lokale Datei auswählen. Relative Pfade beginnen im Projektstamm.
+   Die gewählte Datei ersetzt die Standarddatei vollständig. Identische Prüfungen gelten auch für Overrides.
+   Fehlende oder doppelte Einträge, unbekannte Variablen und konkurrierende Supabase-, Signup- oder Zielwerte
+   aus der Shell führen zum Abbruch. Es gibt keinen Rückgriff auf `.env.local`.
+4. `npm run check:staging` prüft lokal das Ziel und das Format. Die Prüfung sendet keine Anfrage
+   und bestätigt weder die Gültigkeit noch die Projektzugehörigkeit eines Keys.
+   Unter Windows bei blockiertem PowerShell-Skript `npm.cmd run check:staging` verwenden.
+5. Erst nach Freigabe mit einem getrennten Browserprofil ohne alte Sitzungen `npm run dev:staging`
+   starten. Terminalziel und STAGING-Kennzeichen prüfen. Die zusätzliche Profilabfrage zur Diagnose
+   entfällt. Der normale App-Betrieb kann weiterhin Sitzungen prüfen und Daten laden.
+
+**Achtung:** `npm run dev` und `npm run build` verwenden die öffentliche Konfiguration.
+Auch `npm run preview` kann einen früheren öffentlichen Build anzeigen. Preview mit `--mode staging` ist deshalb gesperrt.
+Eine fehlende Staging-Datei niemals durch Produktionswerte ersetzen.
+
+## 3. Schema laut Read-only-Audit von `zjwygmvzezjofoxaofhv`
+
+PostgreSQL 17.11, sieben Tabellen in `public` mit RLS, 19 Funktionen. Die Migrationstabelle
+`supabase_migrations.schema_migrations` fehlte. Die Zuordnung beschreibt beobachtete Objekte
+und Rechte. Sie belegt weder die exakte Dateiversion noch die Ausführung einzelner SQL-Dateien.
+
+| Migration | Beobachtung |
+|---|---|
+| 001 | Grundtabellen für Schulen, Profile, Events, Anmeldungen, Ideen und Unterstützungen vorhanden |
+| 002 | Bei Anmeldungen ist nur die Spalte `status` aktualisierbar |
+| 003 | Anonyme Schulabfrage auf `id`, `name`, `short_name` und `city` beschränkt |
+| 004 | Ideen- und Unterstützungs-Policies mit Statusliste vorhanden |
+| 005 | `admins` und `is_admin()` vorhanden |
+| 006 | Admin-RPCs und Anmeldetrigger vorhanden |
+| 007 | `admin_delete_idea(uuid)` vorhanden |
+| 008 | `cancelled_at`, `archived_at` und Archivierungsfunktion vorhanden |
+| 009 | Ein aktiver Archivierungsjob `dc_archive_finished_events` zur Minute 7 jeder Stunde |
+| 010 | `admin_get_overview_stats()` vorhanden |
+
+**001–010 nicht erneut einspielen.** Der ältere Prüfbericht im Runbook bezog sich auf einen
+anderen dokumentierten Zustand. `supabase/tests/staging_verify.sql` erwartet unter anderem das Fehlen
+von 008 und deckt spätere Module nicht ab. Es eignet sich hier nicht zur Gesamtfreigabe.
+
+| Migration | Status und Abhängigkeiten |
+|---|---|
+| 011 Nachhilfe | Ausstehend. Kontaktfilterrechte und Sichtbarkeit geschlossener Einträge prüfen |
+| 012 Profilfreigaben | Ausstehend. Nachhilfe-Statistik nutzt 011 optional |
+| 013 Projektmitglieder | Ausstehend. Benötigt 012 |
+| 017 Bestenlisten | Ausstehend. Benötigt 012 |
+| 014 Chat | Ausstehend und gesperrt. Benötigt 005, 011–013 sowie Prüfung von Leserechten, Moderation und Realtime |
+| 020 Lesestatus | Ausstehend und gesperrt. Benötigt 014 und eine zuverlässige Snapshot-Selbstprüfung |
+| 018 und 019 | **Ausgeschlossen.** Automatische Event-Löschung und Zeitplan dafür. 019 würde den Archivierungsjob ersetzen |
+
+015 und 016 sind für diese sechs ausstehenden Module keine Voraussetzung. Kein pauschales
+`supabase db push`. Vor einer gesonderten Freigabe je Datei Schema, Objektkonflikte, Eigentümer,
+Rechte, Constraints und Wiederherstellung prüfen. Bei Abweichungen anhalten.
+
+## 4. Fiktive Testkonten nach separater Freigabe
 
 | Konto | Schule | Zweck |
 |---|---|---|
@@ -110,9 +107,8 @@ scheitert das Anlegen mit „Database error creating new user“ (Schule ist Pfl
 Die Registrierung bietet die Schule nicht mehr an; die Datenbank (Tabelle `schools`, Zeile `anka`) ist unverändert.
 - Für T1–T6, P1–P4, J1–J5, C0–C11 genügt ein **ERS**-Konto B – das prüft dieselben Rechte.
 - Die Anka-Bilim-Ansicht (H1–H6 unten) nur mit einem **bereits bestehenden** Staging-Testkonto prüfen, das schon
-  vor der Ausblendung mit Schule Anka Bilim registriert wurde (Kontrolle im SQL Editor **Staging**, nur lesen:
-  `select p.id, p.first_name from public.profiles p where p.school_id = 'anka';`).
-  Gibt es keines: H1–H6 überspringen. **Keine** Konten umschreiben, kein Dashboard-„Add user“, nichts auf Live.
+  vor der Ausblendung mit Schule Anka Bilim registriert wurde. Nur bekannte fiktive Testkonten verwenden.
+  Gibt es keines, H1–H6 überspringen. Keine Profile abfragen oder umschreiben.
 
 | # | Anka-Bilim-Ausblendung | Schritte | Erwartung |
 |---|---|---|---|
@@ -134,17 +130,10 @@ Die Registrierung bietet die Schule nicht mehr an; die Datenbank (Tabelle `schoo
 - **G3 – Gruppen:** Gruppen mit „Anka Bilim“ im Titel werden auch für ihre eigenen Mitglieder ausgeblendet
   (Filter über den Titel, `src/lib/communityGroups.js`, `src/pages/ChatPage.jsx`).
 
-**E-Mail-Bestätigung auf Staging** – eine der beiden Varianten wählen:
-- **A (einfach, nur Staging):** Authentication → Sign In / Providers → Email → „Confirm email“ **aus**.
-  Im Live-Projekt **nichts** ändern.
-- **B:** Bestätigung an lassen. Dann Authentication → URL Configuration: Site URL `http://localhost:5173`,
-  Redirect URL `http://localhost:5173/login`. Achtung: Der eingebaute Mailversand von Supabase schickt nur wenige
-  Mails pro Stunde und ggf. nur an Adressen von Mitgliedern des Supabase-Teams.
+## 5. Spätere Funktionstests nach separater Freigabe
 
-Admin auf Staging festlegen (SQL Editor **Staging**, nachdem das Admin-Konto registriert ist):
-`insert into public.admins (user_id, note) select id, 'Staging-Admin' from auth.users where email = '<admin-email>';`
-
-## 5. Tests (Claude, mit den Testkonten im Staging-Modus)
+Nur für freigegebene Module und fiktive Konten. Chat-Tests erfordern eine eigene Freigabe.
+Die folgenden Fälle sind ein Testplan. Aus dem Plan lässt sich kein erfolgreicher Testlauf ableiten.
 
 Jeder Test: Aktion → **beide Konten neu laden** → Zustand muss bleiben.
 
@@ -191,7 +180,3 @@ Jeder Test: Aktion → **beide Konten neu laden** → Zustand muss bleiben.
 | G4 | Eventgruppe | Moderation: `/chat/moderation` → Räume → Event wählen → „Anlegen“ | nur veröffentlichte Events wählbar; Angemeldete sehen die Gruppe unter `/community/groups` |
 
 Ergebnisse → `docs/INTEGRATION_PROGRESS.md` (Spalte „DB-getestet“ bzw. „Browser-getestet“).
-
-## 6. Danach aufräumen (optional)
-
-Staging-Projekt kann bleiben (für Stufe 7–10). Testkonten enthalten nur fiktive Daten.

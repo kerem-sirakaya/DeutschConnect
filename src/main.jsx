@@ -16,7 +16,6 @@ import './styles/components.css';
 import './styles/pages.css';
 import './styles/modules.css';
 import './styles/feedback.css';
-import { checkSupabaseConnection } from './lib/supabaseClient.js';
 import { accentFromStorageEvent, applyAccent } from './lib/theme.js';
 
 // Akzentfarbe: Anfangswert setzt index.html vor dem ersten Zeichnen. Hier nur: Änderung in einem
@@ -25,9 +24,6 @@ window.addEventListener('storage', (event) => {
   const accent = accentFromStorageEvent(event, window.localStorage);
   if (accent) applyAccent(accent);
 });
-
-// Nur beim Entwickeln (npm run dev): Verbindung zu Supabase in der Konsole prüfen.
-if (import.meta.env.DEV) checkSupabaseConnection();
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

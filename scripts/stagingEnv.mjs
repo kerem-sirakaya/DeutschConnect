@@ -1,31 +1,26 @@
-/**
- * Staging-Zugang (DeutschConnect-Staging) sicher prüfen – OHNE Keys auszugeben.
- *
- *   node scripts/stagingEnv.mjs        → Prüfbericht (nur Hostnamen, keine Keys)
- *   npm run dev:staging                → App mit Staging-Projekt starten (vite.config.js nutzt
- *                                        loadStagingEnv und lädt .env.local dann GAR NICHT)
- *
- * Regeln:
- *   * .env.staging.local braucht VITE_SUPABASE_URL + VITE_SUPABASE_PUBLISHABLE_KEY.
- *   * Nur der publishable Key – ein secret/service_role Key führt zum Abbruch.
- *   * Datenbank-Passwörter / Service-Keys haben in der Datei nichts zu suchen (Abbruch).
- *   * Die Staging-URL muss sich von der URL in .env.local (Live) unterscheiden (Abbruch).
- */
-import { existsSync, readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+// Rein lokale Prüfung für check:staging und Vite. Keine Anfragen und kein Fallback auf andere Dateien.
+import { readFileSync, statSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const STAGING_FILE = '.env.staging.local';
+export const STAGING_URL = 'https://zjwygmvzezjofoxaofhv.supabase.co';
+const PUBLIC_HOST = 'ycyqdqmiawhzzrduxupe.supabase.co';
+const allowed = ['VITE_SUPABASE_URL', 'VITE_SUPABASE_PUBLISHABLE_KEY', 'VITE_ENABLE_SIGNUP'];
 
 /** Einfacher .env-Parser (KEY=VALUE, # Kommentare, optionale Anführungszeichen). */
-export function parseEnv(text) {
+export function parseEnv(text, { strict = false } = {}) {
   const result = {};
   for (const raw of text.split(/\r?\n/)) {
     const line = raw.trim();
     if (!line || line.startsWith('#')) continue;
     const eq = line.indexOf('=');
+    if (strict && eq < 1) throw new Error('Ungültige Zuweisung');
     if (eq < 1) continue;
     const key = line.slice(0, eq).trim();
+    if (strict && (!allowed.includes(key) || Object.hasOwn(result, key))) {
+      throw new Error('Unbekannte oder doppelte Variable');
+    }
     let value = line.slice(eq + 1).trim();
     if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) {
       value = value.slice(1, -1);
@@ -43,61 +38,64 @@ export function hostOf(url) {
   }
 }
 
-const FORBIDDEN_KEYS = /SERVICE|SECRET|PASSWORD|DB_|DATABASE_URL|PG/i;
-const looksSecret = (key) => typeof key === 'string' && (key.startsWith('sb_secret_') || key.includes('service_role'));
+function failure(problem) {
+  return { ok: false, problems: [problem], stagingHost: null, env: null };
+}
 
-/**
- * Prüft Staging- gegen Live-Werte. Gibt { ok, problems, stagingHost, env } zurück.
- * env enthält NUR die erlaubten Variablen für die App.
- */
-export function checkStagingEnv(staging, live = {}) {
-  const problems = [];
-  const url = staging.VITE_SUPABASE_URL;
-  const key = staging.VITE_SUPABASE_PUBLISHABLE_KEY;
-  const stagingHost = hostOf(url);
-  if (!url) problems.push('VITE_SUPABASE_URL fehlt');
-  else if (!stagingHost || !stagingHost.endsWith('.supabase.co')) problems.push('VITE_SUPABASE_URL ist keine Supabase-Projekt-URL');
-  if (!key) problems.push('VITE_SUPABASE_PUBLISHABLE_KEY fehlt');
-  else if (looksSecret(key)) problems.push('Der Key ist ein GEHEIMER Key – nur den publishable Key verwenden');
-  for (const name of Object.keys(staging)) {
-    if (FORBIDDEN_KEYS.test(name)) problems.push(`Variable ${name} gehört nicht in die Datei (keine Passwörter/Service-Keys)`);
+export function checkStagingEnv(staging = {}) {
+  if (!staging || Object.keys(staging).some((name) => !allowed.includes(name))) {
+    return failure('Nur die dokumentierten Staging-Variablen sind erlaubt.');
   }
-  const liveHost = hostOf(live.VITE_SUPABASE_URL);
-  if (stagingHost && liveHost && stagingHost === liveHost) {
-    problems.push('Staging-URL ist identisch mit .env.local (LIVE-Projekt) – Abbruch');
+  const { VITE_SUPABASE_URL: url, VITE_SUPABASE_PUBLISHABLE_KEY: key, VITE_ENABLE_SIGNUP: signup } = staging;
+  if (hostOf(url) === PUBLIC_HOST) return failure('Das Produktionsprojekt ist für Staging gesperrt.');
+  // Exakter Vergleich schließt auch Ports, Userinfo, Pfade, Query und URL-Normalisierung aus.
+  if (url !== STAGING_URL && url !== STAGING_URL + '/') {
+    return failure('VITE_SUPABASE_URL muss exakt die freigegebene HTTPS-Staging-URL sein.');
+  }
+  // Format des Projekts. Keine JWTs (auch kein service_role), Secrets oder Platzhalter.
+  if (typeof key !== 'string' || !/^sb_publishable_[A-Za-z0-9_-]{31}$/.test(key) ||
+      /service_role|sb_secret_/i.test(key)) {
+    return failure('VITE_SUPABASE_PUBLISHABLE_KEY fehlt oder hat ein ungültiges Format.');
+  }
+  if (signup !== undefined && signup !== 'true' && signup !== 'false') {
+    return failure('VITE_ENABLE_SIGNUP muss true oder false sein.');
   }
   return {
-    ok: problems.length === 0,
-    problems,
-    stagingHost,
-    differsFromLive: Boolean(stagingHost && liveHost && stagingHost !== liveHost),
+    ok: true,
+    problems: [],
+    stagingHost: hostOf(STAGING_URL),
     env: {
-      VITE_SUPABASE_URL: url ?? '',
-      VITE_SUPABASE_PUBLISHABLE_KEY: key ?? '',
-      VITE_ENABLE_SIGNUP: staging.VITE_ENABLE_SIGNUP === 'true' ? 'true' : 'false',
+      VITE_SUPABASE_URL: STAGING_URL,
+      VITE_SUPABASE_PUBLISHABLE_KEY: key,
+      VITE_ENABLE_SIGNUP: signup ?? 'false',
       VITE_DC_TARGET: 'staging',
     },
   };
 }
 
-/** Liest beide Dateien (Live nur zum Vergleich der Hostnamen) und prüft. */
-export function loadStagingEnv(root) {
-  const stagingPath = process.env.DC_STAGING_ENV_FILE || join(root, STAGING_FILE);
-  if (!existsSync(stagingPath)) {
-    return { ok: false, problems: [`${STAGING_FILE} nicht gefunden`], stagingHost: null, env: null };
+export function loadStagingEnv(root, environment = process.env) {
+  const file = environment.DC_STAGING_ENV_FILE ?? STAGING_FILE;
+  if (typeof file !== 'string' || !file.trim() || file !== file.trim() || /^[\\/]{2}/.test(file)) {
+    return failure('DC_STAGING_ENV_FILE muss auf eine lokale Datei zeigen.');
   }
-  const staging = parseEnv(readFileSync(stagingPath, 'utf8'));
-  const livePath = join(root, '.env.local');
-  const live = existsSync(livePath) ? parseEnv(readFileSync(livePath, 'utf8')) : {};
-  return checkStagingEnv(staging, live);
+  if (Object.keys(environment).some((name) => /^VITE_(SUPABASE|ENABLE_SIGNUP|DC_TARGET)/i.test(name))) {
+    return failure('Konflikt mit VITE-Umgebungsvariablen. Für Staging nur die gewählte Datei verwenden.');
+  }
+  try {
+    const path = resolve(root, file);
+    if (!statSync(path).isFile()) return failure('Staging erwartet eine reguläre Datei.');
+    return checkStagingEnv(parseEnv(readFileSync(path, 'utf8'), { strict: true }));
+  } catch {
+    // Weder Dateipfade noch fehlerhafte Eingaben oder Zugangsdaten ausgeben.
+    return failure('Staging-Datei fehlt, ist nicht lesbar oder enthält ungültige oder doppelte Einträge.');
+  }
 }
 
-// Direkt aufgerufen: Prüfbericht ohne Keys
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const report = loadStagingEnv(resolve(fileURLToPath(import.meta.url), '..', '..'));
-  console.log(`Staging-Projekt (Host): ${report.stagingHost ?? '–'}`);
-  console.log(`Unterscheidet sich von .env.local (Live): ${report.differsFromLive ? 'ja' : 'nein/unklar'}`);
-  if (report.ok) console.log('OK – Staging-Zugang ist gültig. Start mit: npm run dev:staging');
-  else for (const problem of report.problems) console.log(`FEHLER: ${problem}`);
-  process.exit(report.ok ? 0 : 1);
+  const report = loadStagingEnv(fileURLToPath(new URL('../', import.meta.url)));
+  if (report.ok) console.log(`Staging-Konfiguration lokal geprüft (${report.stagingHost}). Keine Verbindung getestet.`);
+  else {
+    console.error('Staging abgebrochen:', report.problems.join(' '));
+    process.exitCode = 1;
+  }
 }
