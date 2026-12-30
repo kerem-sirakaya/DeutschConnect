@@ -17,7 +17,7 @@ export default function HelpPage() {
       <PageHeader title={t('help.title')} subtitle={t('help.subtitle')} />
       <p className="muted">{t('help.intro')}</p>
       {HELP_SECTIONS.map((section) => (
-        <section key={section.id} className="stack help-section" aria-labelledby={`help-${section.id}`}>
+        <section key={section.id} data-topic={section.id} className="stack help-section" aria-labelledby={`help-${section.id}`}>
           <h2 id={`help-${section.id}`}>{t(`help.sections.${section.id}.title`)}</h2>
           <div className="faq-list">
             {section.questions.map((question) => (

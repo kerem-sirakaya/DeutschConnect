@@ -193,9 +193,10 @@ test('keine dunklen Flächen mehr fest im CSS (außer Schachbrett und Medaillen)
 test('Paletten-Symbol oben rechts: gleiche Farben, gemeinsamer Zustand mit den Einstellungen', () => {
   const picker = read('src', 'components', 'AccentPicker.jsx');
   assert.match(picker, /ACCENTS\.map/);
-  assert.match(picker, /onChange=\{\(\) => chooseAccent\(option\.id\)\}/);
-  assert.match(picker, /aria-expanded=\{open\}/);
-  assert.match(picker, /event\.key === 'Escape'/);
+  assert.match(picker, /onSelect=\{chooseAccent\}/);
+  const morph = read('src', 'components', 'MorphPicker.jsx');
+  assert.match(morph, /aria-expanded=\{open\}/);
+  assert.match(morph, /event\.key === 'Escape'/);
   assert.match(read('src', 'components', 'layout', 'TopBar.jsx'), /<AccentPicker \/>\s*<LanguageSwitcher \/>/);
   assert.match(read('src', 'components', 'AppearanceSettings.jsx'), /const accent = useAccent\(\);/);
   assert.match(read('src', 'hooks', 'useAccent.js'), /useSyncExternalStore\(subscribeAccent, getAccent/);

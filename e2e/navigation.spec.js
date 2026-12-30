@@ -1,4 +1,4 @@
-import { test, expect, fitsViewport } from './fixtures.js';
+import { chooseLanguage, test, expect, fitsViewport } from './fixtures.js';
 import { readFileSync } from 'node:fs';
 
 test.use({ hasTouch: true });
@@ -8,7 +8,7 @@ for (const lang of ['de', 'tr', 'en']) {
   test(`Mobile Navigation mit Tastatur und Touch · ${lang}`, async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 568 });
     await page.goto('/');
-    await page.locator('.lang-switch select').selectOption(lang);
+    await chooseLanguage(page, lang);
     const navigation = page.getByRole('navigation', { name: nav.mainLabel });
     const more = navigation.getByRole('button', { name: nav.more });
     await expect(more).toBeVisible();

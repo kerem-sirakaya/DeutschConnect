@@ -6,7 +6,7 @@ import Icon from './Icon.jsx';
 export default function Section({ title, icon, linkTo, linkLabel, children, className = '' }) {
   const headingId = useId();
   return (
-    <section className={`section ${className}`} aria-labelledby={headingId}>
+    <section data-icon={icon} className={`section ${className}`} aria-labelledby={headingId}>
       <div className="section__head">
         <h2 id={headingId} className="section__title">
           {icon && <Icon name={icon} size={18} />}

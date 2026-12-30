@@ -1,0 +1,75 @@
+.morph-picker {
+  position: relative;
+  flex: 0 0 44px;
+  height: 44px;
+  width: 44px;
+}
+.morph-picker__shell {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 44px;
+  overflow: hidden;
+  border-radius: 22px;
+  color: var(--color-primary-text);
+  background: var(--color-surface);
+  box-shadow: inset 0 0 0 2px var(--color-border);
+  transition: height var(--motion-slide) var(--ease-ui), box-shadow var(--motion-quick);
+}
+.morph-picker[data-open="true"] { z-index: 3; }
+.morph-picker[data-open="true"] .morph-picker__shell {
+  height: calc(44px + var(--room));
+  box-shadow: inset 0 0 0 1px var(--color-primary-border), var(--shadow-float);
+}
+.morph-picker[data-direction="up"] .morph-picker__shell { inset: auto 0 0; }
+.morph-picker__trigger, .morph-picker__choice {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+  font-weight: 700;
+  font-size: var(--text-sm);
+  transition: background-color var(--motion-quick);
+}
+.morph-picker__trigger { position: absolute; top: 0; }
+.morph-picker[data-direction="up"] .morph-picker__trigger { top: auto; bottom: 0; }
+.morph-picker__options {
+  position: absolute;
+  top: 44px;
+  max-height: var(--room, 100dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  visibility: hidden;
+  opacity: 0;
+  transition: opacity var(--motion-quick), visibility 0s var(--motion-slide);
+}
+.morph-picker[data-direction="up"] .morph-picker__options { top: auto; bottom: 44px; }
+.morph-picker[data-open="true"] .morph-picker__options {
+  visibility: visible;
+  opacity: 1;
+  transition-delay: 0s;
+}
+.morph-picker button:hover, .morph-picker__trigger[aria-expanded="true"] {
+  background: var(--color-primary-soft);
+}
+.morph-picker button:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -3px; }
+.morph-picker__choice .accent-option__swatch { width: 26px; height: 26px; }
+.morph-picker__choice[aria-selected="true"] .accent-option__swatch {
+  background: var(--color-primary-strong);
+  box-shadow: 0 0 0 2px var(--color-surface), 0 0 0 4px var(--color-primary);
+}
+.lang-switch__option[aria-selected="true"] {
+  color: var(--color-on-primary);
+  background: var(--color-primary-strong);
+  box-shadow: inset 0 0 0 4px var(--color-surface);
+}
+.lang-switch__option[aria-selected="true"]:focus-visible { outline-offset: -7px; outline-color: currentColor; }
+@media (forced-colors: active) {
+  .morph-picker__shell, .morph-picker__choice[aria-selected="true"] { outline: 2px solid Highlight; outline-offset: -2px; }
+}

@@ -1,4 +1,4 @@
-import { test, expect, fitsViewport, login } from './fixtures.js';
+import { chooseLanguage, test, expect, fitsViewport, login } from './fixtures.js';
 import { readFileSync } from 'node:fs';
 
 const dictionary = (lang) => JSON.parse(readFileSync(new URL(`../src/locales/${lang}.json`, import.meta.url), 'utf8'));
@@ -21,7 +21,7 @@ test('Anmeldung und Registrierung behalten Werte und übersetzen Fehler', async 
   await expect(page.locator('#reg-first-name')).toBeFocused();
   for (const lang of ['tr', 'en', 'de']) {
     const { auth } = dictionary(lang);
-    await page.locator('.lang-switch select').selectOption(lang);
+    await chooseLanguage(page, lang);
     await expect(page.locator('h1')).toHaveText(auth.registerTitle);
     await expect(page.locator('#reg-email')).toHaveValue('abc');
     await expect(page.locator('#reg-email')).toHaveAccessibleDescription(auth.errors.email);
@@ -118,7 +118,10 @@ test('Kopfmenüs bleiben erreichbar und die Anmeldung ist in allen Akzentfarben 
   await expect(options).toHaveCount(6);
   for (const option of await options.all()) {
     await option.click();
-    await expect(option.getByRole('radio')).toBeChecked();
+    await expect(option).toHaveAttribute('aria-selected', 'true');
+    await expect(palette).toBeFocused();
+    await expect(panel).toBeHidden();
+    await palette.click();
     await page.locator('.guest-welcome__actions').evaluate((actions) =>
       Promise.all(actions.getAnimations({ subtree: true }).map((animation) => animation.finished)));
     const contrasts = await page.locator('.guest-welcome__actions .btn').evaluateAll((buttons) => {
@@ -166,10 +169,10 @@ test('Fehler beim Sprachwechsel bewahrt das ausgefüllte Formular', async ({ pag
   await page.route('**/assets/tr-*.js', (route) => route.abort());
   await page.goto('/login');
   await page.locator('#login-email').fill('test@example.invalid');
-  await page.locator('.lang-switch select').selectOption('tr');
+  await chooseLanguage(page, 'tr');
   await expect(page.getByRole('alert')).toContainText(de.common.languageError);
-  await expect(page.locator('.lang-switch select')).toHaveValue('de');
-  await page.locator('.lang-switch select').selectOption('en');
+  await expect(page.locator('.lang-switch__button')).toHaveText('DE');
+  await chooseLanguage(page, 'en');
   await expect(page.locator('h1')).toHaveText(dictionary('en').auth.loginTitle);
   await expect(page.locator('#login-email')).toHaveValue('test@example.invalid');
   await expect(page.getByRole('alert')).toHaveCount(0);

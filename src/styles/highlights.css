@@ -1,0 +1,46 @@
+/* Category colors are decorative. Text and status badges keep their theme contrast. */
+:root {
+  --events-tone: #087c86;
+  --ideas-tone: #ab5a0b;
+  --people-tone: #7653ba;
+  --projects-tone: #28775e;
+}
+:is([href^="/events"], .event-card, [aria-labelledby="stats-events"], [data-topic="events"], [data-icon="calendar"]) {
+  --tone: var(--events-tone);
+}
+:is([href^="/ideas"], .idea-card, [aria-labelledby="stats-ideas"], [data-icon="lightbulb"], [data-icon="sparkles"]) {
+  --tone: var(--ideas-tone);
+}
+:is([href^="/community/people"], [href^="/tutoring"], [aria-labelledby="stats-tutoring"], [data-topic="chat"], [data-icon="users"]) {
+  --tone: var(--people-tone);
+}
+:is([href^="/community/groups"], [href="#projects"], [href="/me#projects"], .project-participation, [data-icon="folder"], [data-topic="privacy"]) {
+  --tone: var(--projects-tone);
+}
+:is(.stat, .activity-stats__group, .project-participation, .faq-item[open], .notice--info, .empty-state) {
+  background-color: color-mix(in srgb, var(--tone, var(--color-primary)) 6%, var(--color-surface));
+  border-color: color-mix(in srgb, var(--tone, var(--color-primary)) 28%, var(--color-surface));
+}
+:is(.section__title .icon, .hub-card__icon, .date-block, .empty-state__icon) {
+  background: color-mix(in srgb, var(--tone, var(--color-primary)) 13%, var(--color-surface));
+  color: color-mix(in srgb, var(--tone, var(--color-primary)) 66%, var(--color-text));
+}
+.section__title .icon {
+  box-sizing: content-box;
+  padding: 7px;
+  border-radius: 11px;
+}
+:is(.activity-stats__group h3, .stat__value, .date-block__day, .help-section h2) {
+  color: color-mix(in srgb, var(--tone, var(--color-primary)) 60%, var(--color-text));
+}
+.help-section h2, .idea-card, .project-participation {
+  border-inline-start: 4px solid var(--tone, var(--color-primary));
+}
+.help-section h2 { padding-inline-start: 10px; }
+.faq-item__question::after { border-color: var(--color-primary-text); }
+.faq-item__question:hover, .faq-item[open] .faq-item__question,
+.event-card__chevron, .profile-card__switch, .person-card > .icon:last-child {
+  color: var(--color-primary-text);
+}
+.project-participation { padding: 16px; border-radius: var(--radius-md); }
+.person-card:hover, .idea-card:focus-within { background-color: var(--color-primary-soft); }

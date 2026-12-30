@@ -135,112 +135,12 @@
   line-height: 1.55;
 }
 
-/* ---------- Paletten-Symbol oben rechts (Akzentfarbe schnell wechseln) ---------- */
-.accent-menu {
-  position: relative;
-}
-
-.accent-menu__button {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border: var(--border-width) solid var(--color-border);
-  border-radius: 50%;
-  background: var(--color-surface);
-  color: var(--color-primary-text);
-  cursor: pointer;
-}
-
-.accent-menu__button:hover,
-.accent-menu__button[aria-expanded='true'] {
-  border-color: var(--color-primary);
-  background: var(--color-primary-soft);
-}
-
-.accent-menu__button:focus-visible {
-  outline: 3px solid var(--color-focus);
-  outline-offset: 2px;
-}
-
-.accent-menu__panel {
-  position: absolute;
-  top: calc(100% + 8px);
-  right: 0;
-  z-index: 45;
-  width: min(250px, calc(100vw - 2 * var(--gutter)));
-  padding: 12px;
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-float);
-}
-
-.accent-menu__list {
-  display: grid;
-  gap: 4px;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  min-width: 0;
-}
-
-.accent-menu__title {
-  margin-bottom: 6px;
-  padding: 0;
-  font-size: var(--text-sm);
-  font-weight: 650;
-  color: var(--color-text-muted);
-}
-
-.accent-menu__option {
-  position: relative;
-  display: block;
-  cursor: pointer;
-}
-
-.accent-menu__row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 44px;
-  padding: 4px 8px;
-  border-radius: var(--radius-md);
-  font-weight: 600;
-}
-
-.accent-menu__option:hover .accent-menu__row {
-  background: var(--color-surface-2);
-}
-
-.accent-option__input:checked + .accent-menu__row {
-  background: var(--color-primary-soft);
-}
-
-.accent-option__input:focus-visible + .accent-menu__row {
-  outline: 3px solid var(--color-focus);
-  outline-offset: 1px;
-}
-
-.accent-menu__swatch {
-  width: 24px;
-  height: 24px;
-}
-
-.accent-menu__more {
-  display: inline-block;
-  margin-top: 8px;
-  font-size: var(--text-sm);
-}
-
-/* Die Panels an der Kopfzeile ausrichten, damit sie links nicht aus dem Bild ragen. */
+/* Profilmenü an der Kopfzeile ausrichten. */
 @media (max-width: 559px) {
-  .accent-menu,
   .profile-menu {
     position: static;
   }
 
-  .accent-menu__panel,
   .profile-menu__panel {
     right: var(--gutter);
     top: 100%;

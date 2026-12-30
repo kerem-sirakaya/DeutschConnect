@@ -1,4 +1,4 @@
-import { test, expect, login, fitsViewport } from './fixtures.js';
+import { chooseLanguage, test, expect, login, fitsViewport } from './fixtures.js';
 
 async function aligned(track) {
   await expect.poll(() => track.evaluate((root) => {
@@ -60,7 +60,7 @@ test('Navigation tracks follow history, tabs and resize with reduced motion', as
   await aligned(mobile);
   await page.setViewportSize({ width: 1280, height: 820 });
   const desktop = page.locator('.main-nav--top .main-nav__list');
-  await page.locator('.lang-switch select').selectOption('tr');
+  await chooseLanguage(page, 'tr');
   await aligned(desktop);
   expect(await desktop.evaluate(el => getComputedStyle(el, '::before').transitionDuration)).toBe('0s');
   await fitsViewport(page);
@@ -73,8 +73,61 @@ test('Small screens: game controls and menus stay reachable', async ({ page }) =
   await fitsViewport(page);
   await page.setViewportSize({ width: 568, height: 320 });
   await page.locator('.accent-menu__button').click();
-  await page.locator('.accent-menu__option').last().click();
   await expect(page.locator('.accent-menu__panel')).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press('End');
+  await expect(page.locator('.accent-menu__option').last()).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(page.locator('.accent-menu__panel')).toBeHidden();
+});
+
+test('Picker: compact labels, focus, upward placement and persistence', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/help');
+  const palette = page.locator('.accent-menu__button');
+  await palette.focus();
+  await page.keyboard.press('Enter');
+  const options = page.locator('.accent-menu__option');
+  await expect(options.first()).toHaveAccessibleName(/.+/);
+  await expect(options.first()).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(palette).toBeFocused();
+  await expect(page.locator('html')).toHaveAttribute('data-accent', 'forest');
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-accent', 'forest');
+  await page.addStyleTag({ content: '.topbar { position: fixed; top: auto; bottom: 110px; width:100%; }' });
+  await palette.click();
+  await expect(page.locator('.accent-menu')).toHaveAttribute('data-direction', 'up');
+  await expect(options.last()).toBeInViewport();
+  await page.keyboard.press('Escape');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.locator('.lang-switch__button').click();
+  await expect(page.locator('.lang-switch__option[lang=en]')).toHaveAccessibleName('English');
+  await expect(page.locator('.lang-switch .morph-picker__shell')).toHaveCSS('transition-duration', '0s');
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  await expect(page.locator('.lang-switch__button')).toBeFocused();
+});
+
+test('Category cards and FAQ fit mobile and desktop', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await login(page, '/discover');
+  await page.locator('.accent-menu__button').click();
+  await expect(page.locator('.accent-menu__option').last()).toBeInViewport();
+  await page.keyboard.press('Escape');
+  for (const [route, selector] of [
+    ['/me', '.profile-card'],
+    ['/events?tab=all', '.event-card'],
+    ['/ideas?tab=all', '.idea-card'],
+    ['/help', '.faq-item'],
+  ]) {
+    await page.goto(route);
+    await expect(page.locator(selector).first()).toBeVisible();
+    if (route === '/help') await page.locator('summary').first().click();
+    for (const width of [320, 1280, 390]) {
+      await page.setViewportSize({ width, height: 820 });
+      await fitsViewport(page);
+    }
+  }
 });

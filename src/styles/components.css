@@ -395,9 +395,9 @@
 }
 
 .chip[aria-pressed='true'] {
-  background: var(--color-text);
-  border-color: var(--color-text);
-  color: var(--color-bg);
+  background: var(--color-primary-strong);
+  border-color: var(--color-primary-strong);
+  color: var(--color-on-primary);
 }
 
 /* ---------- Suche & Werkzeugleiste ---------- */
@@ -999,45 +999,6 @@
 
 .profile-option__check {
   color: var(--color-primary-text);
-}
-
-.lang-switch {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 44px;
-  padding: 0 12px;
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-pill);
-  background: var(--color-surface-2);
-  color: var(--color-text-muted);
-  font-size: var(--text-sm);
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.lang-switch:hover {
-  color: var(--color-text);
-}
-
-.lang-switch:focus-within {
-  outline: 3px solid var(--color-focus);
-  outline-offset: 2px;
-}
-
-.lang-switch select {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  opacity: 0;
-  cursor: pointer;
-  font-size: 1rem;
-}
-
-.lang-switch select option {
-  color: #000;
 }
 
 /* ---------- Ideen ---------- */

@@ -50,3 +50,8 @@ export async function fitsViewport(page) {
 }
 
 export { expect };
+
+export async function chooseLanguage(page, lang) {
+  await page.locator('.lang-switch__button').click();
+  await page.locator('.lang-switch__option[lang="' + lang + '"]').click();
+}

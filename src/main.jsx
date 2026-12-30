@@ -17,6 +17,8 @@ import './styles/pages.css';
 import './styles/modules.css';
 import './styles/feedback.css';
 import './styles/interactions.css';
+import './styles/pickers.css';
+import './styles/highlights.css';
 import { accentFromStorageEvent, applyAccent } from './lib/theme.js';
 
 // Akzentfarbe: Anfangswert setzt index.html vor dem ersten Zeichnen. Hier nur: Änderung in einem

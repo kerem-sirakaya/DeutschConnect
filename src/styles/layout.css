@@ -180,15 +180,6 @@
   .demo-pill__short {
     display: inline;
   }
-
-  /* Sprachumschalter: nur Kürzel, ohne Globus */
-  .lang-switch {
-    padding: 0 10px;
-  }
-
-  .lang-switch .icon {
-    display: none;
-  }
 }
 
 .topbar__actions {
