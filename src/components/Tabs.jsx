@@ -1,3 +1,4 @@
+import { useActiveTrack } from '../hooks/useActiveTrack.js';
 import { Link, useSearchParams } from 'react-router';
 
 /**
@@ -14,7 +15,7 @@ export default function Tabs({ tabs, active, label }) {
   };
 
   return (
-    <nav className="tabs" aria-label={label}>
+    <nav className="tabs" ref={useActiveTrack()} aria-label={label}>
       {tabs.map((tab) => (
         <Link
           key={tab.id}

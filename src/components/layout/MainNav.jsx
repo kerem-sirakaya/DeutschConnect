@@ -1,3 +1,4 @@
+import { useActiveTrack } from '../../hooks/useActiveTrack.js';
 import { useEffect, useId, useRef } from 'react';
 import { Link, useLocation } from 'react-router';
 import { useI18n } from '../../i18n/LanguageContext.jsx';
@@ -46,7 +47,7 @@ export default function MainNav({ variant = 'bottom' }) {
 
   return (
     <nav className={`main-nav main-nav--${variant}`} aria-label={t('nav.mainLabel')}>
-      <ul className="main-nav__list">
+      <ul className="main-nav__list" ref={useActiveTrack()}>
         {(mobile ? directItems : NAV_ITEMS).map(renderItem)}
         {mobile && (
           <li>

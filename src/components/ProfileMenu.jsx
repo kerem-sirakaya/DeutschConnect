@@ -59,50 +59,48 @@ export default function ProfileMenu() {
         </span>
       </button>
 
-      {open && (
-        <div className="profile-menu__panel" id={panelId}>
-          {isRealAccount ? (
-            <>
-              <p className="profile-menu__label">{t('auth.signedInAs', { name: user.firstName })}</p>
-              <Link to="/me/settings" className="profile-menu__link" onClick={() => setOpen(false)}>
-                {t('auth.accountTitle')}
-                <Icon name="chevronRight" size={16} />
-              </Link>
-              {/* Nur sichtbar, wenn die Datenbank is_admin() = true bestätigt hat (Smartphone-Zugang) */}
-              {isAdmin && (
-                <Link to="/admin" className="profile-menu__link" onClick={() => setOpen(false)}>
-                  {t('nav.admin')}
-                  <Icon name="chevronRight" size={16} />
-                </Link>
-              )}
-            </>
-          ) : (
-            <>
-              <p className="profile-menu__label">{t('profileMenu.guestLabel')}</p>
-              <Link to="/login" className="profile-menu__link" onClick={() => setOpen(false)}>
-                {t('auth.toLogin')}
-                <Icon name="chevronRight" size={16} />
-              </Link>
-              {auth.isSignupEnabled && (
-                <Link to="/register" className="profile-menu__link" onClick={() => setOpen(false)}>
-                  {t('auth.toRegister')}
-                  <Icon name="chevronRight" size={16} />
-                </Link>
-              )}
-            </>
-          )}
-          {isRealAccount && (
-            <Link to="/me" className="profile-menu__link" onClick={() => setOpen(false)}>
-              {t('profileMenu.toMyArea')}
+      <div className="profile-menu__panel" id={panelId} hidden={!open} inert={!open}>
+        {isRealAccount ? (
+          <>
+            <p className="profile-menu__label">{t('auth.signedInAs', { name: user.firstName })}</p>
+            <Link to="/me/settings" className="profile-menu__link" onClick={() => setOpen(false)}>
+              {t('auth.accountTitle')}
               <Icon name="chevronRight" size={16} />
             </Link>
-          )}
-          <Link to="/help" className="profile-menu__link" onClick={() => setOpen(false)}>
-            {t('nav.help')}
+            {/* Nur sichtbar, wenn die Datenbank is_admin() = true bestätigt hat (Smartphone-Zugang) */}
+            {isAdmin && (
+              <Link to="/admin" className="profile-menu__link" onClick={() => setOpen(false)}>
+                {t('nav.admin')}
+                <Icon name="chevronRight" size={16} />
+              </Link>
+            )}
+          </>
+        ) : (
+          <>
+            <p className="profile-menu__label">{t('profileMenu.guestLabel')}</p>
+            <Link to="/login" className="profile-menu__link" onClick={() => setOpen(false)}>
+              {t('auth.toLogin')}
+              <Icon name="chevronRight" size={16} />
+            </Link>
+            {auth.isSignupEnabled && (
+              <Link to="/register" className="profile-menu__link" onClick={() => setOpen(false)}>
+                {t('auth.toRegister')}
+                <Icon name="chevronRight" size={16} />
+              </Link>
+            )}
+          </>
+        )}
+        {isRealAccount && (
+          <Link to="/me" className="profile-menu__link" onClick={() => setOpen(false)}>
+            {t('profileMenu.toMyArea')}
             <Icon name="chevronRight" size={16} />
           </Link>
-        </div>
-      )}
+        )}
+        <Link to="/help" className="profile-menu__link" onClick={() => setOpen(false)}>
+          {t('nav.help')}
+          <Icon name="chevronRight" size={16} />
+        </Link>
+      </div>
     </div>
   );
 }

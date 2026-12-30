@@ -10,7 +10,7 @@ export default function LanguageSwitcher() {
   return (
     <label className="lang-switch" title={t('settings.language')}>
       <Icon name="globe" size={18} />
-      <span className="lang-switch__code" aria-hidden="true">
+      <span key={language} className="lang-switch__code" aria-hidden="true">
         {language.toUpperCase()}
       </span>
       <span className="visually-hidden">{t('settings.language')}</span>

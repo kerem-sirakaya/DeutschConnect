@@ -1,3 +1,4 @@
+import { useActiveTrack } from '../hooks/useActiveTrack.js';
 import { Link, useLocation } from 'react-router';
 import { useI18n } from '../i18n/LanguageContext.jsx';
 
@@ -18,7 +19,7 @@ export default function SectionNav({ section }) {
   const isActive = (link) => (link.exact ? pathname === link.to : pathname === link.to || pathname.startsWith(`${link.to}/`));
 
   return (
-    <nav className="section-nav" aria-label={t(`nav.${section}`)}>
+    <nav className="section-nav" ref={useActiveTrack()} aria-label={t(`nav.${section}`)}>
       {links.map((link) => (
         <Link key={link.to} to={link.to} className="section-nav__link" aria-current={isActive(link) ? 'page' : undefined}>
           {t(link.labelKey)}

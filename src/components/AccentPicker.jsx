@@ -58,31 +58,29 @@ export default function AccentPicker() {
       >
         <Icon name="palette" size={20} />
       </button>
-      {open && (
-        <div id={panelId} className="accent-menu__panel">
-          <fieldset className="accent-menu__list">
-            <legend className="accent-menu__title">{t('appearance.accentLegend')}</legend>
-            {ACCENTS.map((option) => (
-              <label key={option.id} className="accent-menu__option">
-                <input
-                  type="radio"
-                  name="accent-quick"
-                  value={option.id}
-                  checked={accent === option.id}
-                  onChange={() => chooseAccent(option.id)}
-                  className="accent-option__input"
-                />
-                <span className="accent-menu__row">
-                  <span className="accent-option__swatch accent-menu__swatch" style={{ '--swatch': option.swatch }} aria-hidden="true">
-                    {accent === option.id && <Icon name="check" size={14} />}
-                  </span>
-                  <span>{t(ACCENT_NAME_KEYS[option.id])}</span>
+      <div id={panelId} className="accent-menu__panel" hidden={!open} inert={!open}>
+        <fieldset className="accent-menu__list">
+          <legend className="accent-menu__title">{t('appearance.accentLegend')}</legend>
+          {ACCENTS.map((option) => (
+            <label key={option.id} className="accent-menu__option">
+              <input
+                type="radio"
+                name="accent-quick"
+                value={option.id}
+                checked={accent === option.id}
+                onChange={() => chooseAccent(option.id)}
+                className="accent-option__input"
+              />
+              <span className="accent-menu__row">
+                <span className="accent-option__swatch accent-menu__swatch" style={{ '--swatch': option.swatch }} aria-hidden="true">
+                  {accent === option.id && <Icon name="check" size={14} />}
                 </span>
-              </label>
-            ))}
-          </fieldset>
-        </div>
-      )}
+                <span>{t(ACCENT_NAME_KEYS[option.id])}</span>
+              </span>
+            </label>
+          ))}
+        </fieldset>
+      </div>
     </div>
   );
 }
