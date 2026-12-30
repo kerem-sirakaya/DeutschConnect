@@ -1,6 +1,7 @@
 # Connected – Staging sicher vorbereiten
 
-**Phase 0 ist eine lokale Prüfung.** Keine Migration, kein SQL-Test und keine Änderung an Supabase oder Vercel.
+**Stand 30.12.2026.** Auf Staging sind 011, 012, 013 und 017 installiert und geprüft.
+Nicht erneut ausführen. Die folgenden lokalen Prüfungen aus Phase 0 ändern keine Daten.
 Vor Schreibtests müssen die Umgebung, ausschließlich fiktive Testdaten und ein Wiederherstellungsweg bestätigt sein.
 
 ## 1. Projektidentität
@@ -82,7 +83,9 @@ Eine Staging-Preview nie zu Production hochstufen. Production benötigt einen ei
 Auch `npm run preview` kann einen früheren öffentlichen Build anzeigen. Preview mit `--mode staging` ist deshalb gesperrt.
 Eine fehlende Staging-Datei niemals durch Produktionswerte ersetzen.
 
-## 3. Schema laut Read-only-Audit von `zjwygmvzezjofoxaofhv`
+## 3. Schema von `zjwygmvzezjofoxaofhv`
+
+### Ausgangslage vor 011 laut Read-only-Audit
 
 PostgreSQL 17.11, sieben Tabellen in `public` mit RLS, 19 Funktionen. Die Migrationstabelle
 `supabase_migrations.schema_migrations` fehlte. Die Zuordnung beschreibt beobachtete Objekte
@@ -105,24 +108,45 @@ und Rechte. Sie belegt weder die exakte Dateiversion noch die Ausführung einzel
 anderen dokumentierten Zustand. `supabase/tests/staging_verify.sql` erwartet unter anderem das Fehlen
 von 008 und deckt spätere Module nicht ab. Es eignet sich hier nicht zur Gesamtfreigabe.
 
-| Migration | Status und Abhängigkeiten |
+### Stand nach dem freigegebenen Staging-Lauf vom 30.12.2026
+
+| Migration | Status und kumulative Katalogprüfungen |
 |---|---|
-| 011 Nachhilfe | Ausstehend. Kontaktfilterrechte und Sichtbarkeit geschlossener Einträge prüfen |
-| 012 Profilfreigaben | Ausstehend. Nach 004 und 006, ersetzt die Schulprüfung aus 011. Neue Ideen-RPC und Leserecht der Eigentümerrolle auf Auth erforderlich |
-| 013 Projektmitglieder | Ausstehend. Benötigt 012 |
-| 017 Bestenlisten | Ausstehend. Benötigt dc_verified_account aus 012 |
+| 011 Nachhilfe | Installiert, 11 von 11 bestanden |
+| 012 Profilfreigaben | Installiert, 17 von 17 bestanden. Ersetzt die Schulprüfung aus 011 |
+| 013 Projektmitglieder | Installiert, 26 von 26 bestanden |
+| 017 Bestenlisten | Installiert, 35 von 35 bestanden |
 | 014 Chat | Ausstehend und gesperrt. Benötigt 005, 011–013 sowie Prüfung von Leserechten, Moderation und Realtime |
 | 020 Lesestatus | Ausstehend und gesperrt. Benötigt 014 und eine zuverlässige Snapshot-Selbstprüfung |
 | 018 und 019 | **Ausgeschlossen.** Automatische Event-Löschung und Zeitplan dafür. 019 würde den Archivierungsjob ersetzen |
 
-015 und 016 sind für diese sechs ausstehenden Module keine Voraussetzung. Kein pauschales
+015 und 016 waren für die vier installierten Module keine Voraussetzung. Kein pauschales
 `supabase db push`. Vor einer gesonderten Freigabe je Datei Schema, Objektkonflikte, Eigentümer,
 Rechte, Constraints und Wiederherstellung prüfen. Bei Abweichungen anhalten.
 
-### Freigabe und Durchführung für 011 → 012 → 013 → 017
+Vor dem ersten Schreibzugriff waren der direkte Staging-Host mit TLS und Hostnamenprüfung,
+PostgreSQL-Version, alle 57 Bestandsvergleiche und die Konfiguration mit der Sicherung
+abgeglichen. Die Namensprüfung ergab keine Kollisionen. Die vier SQL-Dateien aus
+`ee99092` wurden einzeln per psql mit Fehlerstopp und eigener Transaktion ausgeführt.
+Der Katalog entsprach vor 011 und nach jedem Commit exakt dem erwarteten Stand.
 
-**Noch keine Ausführungsfreigabe.** Die Vorschau und die lokale Konfiguration geben keine
-Auskunft über die Herkunft der vorhandenen Konten oder die Wiederherstellbarkeit.
+Die Testtransaktion mit drei fiktiven Konten prüfte Speichern und Schließen von
+Nachhilfeangeboten, private Profile, Schulmaskierung, Widerruf, Mitgliedsanfragen,
+Freigabe und Statuswechsel von Projekten sowie 26 Ranglistenfälle. Der Rollback wurde
+bestätigt. Es bleiben keine Testkonten für einen Browser-Login. Die Datei
+`local_profile_privacy.sql` bleibt ausschließlich für lokale Kopien bestimmt.
+
+Fünf JS-API-Module nutzten die Staging-RPCs über einen SQL-Adapter mit simulierten
+Anmeldeinformationen für die Testrollen. Der Supabase-Client erhielt über PostgREST
+für fünf anonyme Leseversuche jeweils wie erwartet HTTP 401 und SQLSTATE 42501.
+570 Node-Tests und 17 Browser-Tests mit simulierten API-Antworten bestanden. Der lokale
+Preview-Build enthielt nur das Staging-Ziel und deaktivierte Registrierung. Nach einem
+separat freigegebenen Push die ausgelieferte Preview und den vollständigen Anmeldeweg
+mit autorisierten fiktiven Konten prüfen.
+
+### Referenz für eine neue Testumgebung ohne 011 bis 017
+
+Die folgenden Schritte sind keine erneute Freigabe für das bestehende Staging.
 
 1. Im Dashboard die Projekt-ID `zjwygmvzezjofoxaofhv` prüfen. Vor Tests die Herkunft der
    bestehenden Daten durch den Projektverantwortlichen klären. Bei unklarer Herkunft den Bestand
@@ -154,9 +178,9 @@ Auskunft über die Herkunft der vorhandenen Konten oder die Wiederherstellbarkei
 
 ### Datenschutz und Freigabe des neuen Frontends
 
-Der Stand bis 010 erlaubt bei veröffentlichten Ideen die gemeinsame Abfrage der Konto-ID und
-der Schule. Die Korrektur ist im Repository vorbereitet. Erst nach erfolgter Migration 012 gilt sie
-in der jeweiligen Datenbank. Die neue App benötigt `list_visible_ideas()`. Vor der gemeinsamen
+Der Stand bis 010 erlaubte bei veröffentlichten Ideen die gemeinsame Abfrage der Konto-ID und
+der Schule. Auf Staging ist die Korrektur aus 012 aktiv.
+Die neue App benötigt `list_visible_ideas()`. Vor der gemeinsamen
 Umstellung keinen neuen Client veröffentlichen. Ältere Clients sehen nach 012 direkt nur noch
 eigene Ideen. Kein Rückgriff auf ungefilterte Tabellen bei RPC-Fehlern.
 
@@ -178,7 +202,8 @@ eigene Ideen. Kein Rückgriff auf ungefilterte Tabellen bei RPC-Fehlern.
 ### Wiederanlauf und Testgrenzen
 
 Am 30.12.2026 sind die verschlüsselte Sicherung und der isolierte lokale Restore vom Eigentümer
-freigegeben. Keine Freigabe für eine Änderung der entfernten Datenbank. Der lokale Ablaufplan
+freigegeben. Die spätere Remote-Freigabe galt nur für die vier dokumentierten Migrationen
+und deren Staging-Prüfungen. Der lokale Ablaufplan
 liegt außerhalb von Git unter `%LOCALAPPDATA%\Connected-Staging-Backup\STAGING-BACKUP.md`.
 Keine implizite CLI-Projektverknüpfung verwenden. Nur den überprüften Staging-Host mit
 Zertifikats- und Hostnamenprüfung nutzen. Vor dem Export eine vom Windows-Profil unabhängige
@@ -219,10 +244,19 @@ und per SHA-256 geprüft. Vor und nach dem Export stimmten die geprüften Quellw
   PostgreSQL-Funktionen mit fiktiven Konten über einen lokalen SQL-Adapter. Der vollständige
   Weg über Browser, Supabase Auth und PostgREST bleibt ungeprüft.
 
-**Remote bleibt gesperrt.** Eine zweite verifizierte Archivkopie auf unabhängigem Speicher
-und die getrennte Offline-Aufbewahrung der geprüften Recovery-Datei stehen aus. Vor der
-Freigabe den Quellstand erneut vergleichen und bei Änderungen die Sicherung aktualisieren.
-Die vier Dateien sind auf Staging weiterhin ausstehend.
+**Übergangslösung vom 30.12.2026.** Laut Eigentümer liegen die drei verschlüsselten
+Sicherungsdateien und die verschlüsselte Recovery-Datei vorübergehend in getrennten,
+zugriffsbeschränkten Ordnern desselben Google-Drive-Kontos. Die Passphrase bleibt separat.
+Die Downloads stimmen per SHA-256 mit dem lokalen Manifest bzw. der ursprünglichen
+Recovery-Datei überein. Die Ordnerrechte wurden nicht unabhängig geprüft.
+Eine Kontosperre oder Löschung kann beide Cloud-Kopien gleichzeitig unzugänglich machen.
+Bei Kontoübernahme können beide verschlüsselten Bestände kopiert werden. Die getrennte
+Passphrase bleibt deshalb erforderlich. Eine unabhängige USB-Kopie nachholen, per SHA-256
+prüfen und offline verwahren.
+
+Der Eigentümer akzeptierte diese Übergangslösung für den Staging-Lauf.
+Das geprüfte Backup bildet den Stand **vor 011** ab. Eine Wiederherstellung würde die
+vier Migrationen und spätere Änderungen zurücksetzen und braucht eine eigene Freigabe.
 
 **Chat bleibt gesperrt.** 014 und 020 gehören nicht zu diesem Lauf. Die lokale Fassung von 014
 benötigt den neuen Verifizierungshelfer aus 012. Sie beschränkt Realtime auf Signal- und Filter-IDs,
