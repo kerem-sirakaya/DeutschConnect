@@ -1,18 +1,10 @@
-// Hauptnavigation (Codex-Struktur + „Chatroom“): sechs Bereiche, aktiver Bereich aus der URL.
-// Entscheidung Ege (2026-11-11): Spiele sind wieder ein Unterbereich von Community (/community/games).
-// Entscheidung Ege (2026-11-10): Chatroom ist dauerhaft ein eigener Hauptbereich.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { NAV_ITEMS, sectionForPath, backFallbackForPath, hasAppHistory } from '../src/components/layout/navigation.js';
 
-test('genau sechs Hauptbereiche: Codex-Reihenfolge plus „Chatroom“ vor „Mein Bereich“', () => {
-  assert.deepEqual(NAV_ITEMS.map((item) => item.id), ['home', 'discover', 'tutoring', 'community', 'chat', 'me']);
-  assert.deepEqual(NAV_ITEMS.find((item) => item.id === 'chat'), {
-    id: 'chat',
-    to: '/chat',
-    labelKey: 'nav.chat',
-    icon: 'chat',
-  });
+test('Fünf direkte Ziele mit Chat in Community', () => {
+  assert.deepEqual(NAV_ITEMS.map((item) => item.id), ['home', 'discover', 'tutoring', 'community', 'me']);
+  assert.equal(backFallbackForPath('/chat'), '/community');
   assert.equal(NAV_ITEMS.find((item) => item.id === 'games'), undefined, 'kein eigener Hauptbereich „Spiele“');
   assert.equal(new Set(NAV_ITEMS.map((item) => item.to)).size, NAV_ITEMS.length, 'keine doppelten Ziele');
 });

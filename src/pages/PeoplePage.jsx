@@ -1,3 +1,4 @@
+import SectionNav from '../components/SectionNav.jsx';
 import { TOPICS } from '../data/topics.js';
 import { sharedTopics } from '../lib/opportunities.js';
 import { useAppState } from '../state/AppStateContext.jsx';
@@ -43,6 +44,7 @@ export default function PeoplePage() {
   return (
     <div className="page">
       <PageHeader title={t('profiles.peopleTitle')} subtitle={t('profiles.peopleSubtitle')} backTo="/community" />
+      <SectionNav section="community" />
 
       <p className="notice notice--info">
         <Icon name="shield" size={16} />

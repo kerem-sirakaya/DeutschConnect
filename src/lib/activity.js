@@ -66,7 +66,7 @@ export async function projectSignals(client, userId, ideas, memberships, pending
   return { signals, pending: next.sort() };
 }
 
-export function activityFeed({ events, requests, signals, user, prefs, now }) {
+export function activityFeed({ events, requests, signals, user, prefs, now, revisions }) {
   const items = new Map();
   const schedule = [];
   const changed = [];
@@ -76,7 +76,7 @@ export function activityFeed({ events, requests, signals, user, prefs, now }) {
     items.set(key, { key, kind, title, to, at, dateLabel, read: prefs.read.includes(key) });
   }
   for (const { kind, idea, at } of signals) {
-    add(kind, idea.id, idea.title, '/ideas/' + idea.id, at, kind === 'incoming' ? '' : 'requestedOn');
+    add(kind, idea.id, idea.title, '/ideas/' + idea.id, at, kind === 'incoming' || revisions ? '' : 'requestedOn');
   }
   for (const r of requests) {
     const incoming = r.direction === 'incoming' && r.status === 'pending';
@@ -93,7 +93,11 @@ export function activityFeed({ events, requests, signals, user, prefs, now }) {
     } else if (futureEvent(e, now)) {
       const key = [e.id, e.start, e.status].join('|');
       schedule.push(key);
-      const updated = prefs.changed.includes(key) || prefs.schedule.some(old => old.startsWith(e.id + '|') && old !== key);
+      if (revisions?.[e.id]) {
+        add('updated', e.id, e.title, to, revisions[e.id]);
+        continue;
+      }
+      const updated = !revisions && (prefs.changed.includes(key) || prefs.schedule.some(old => old.startsWith(e.id + '|') && old !== key));
       if (updated) changed.push(key);
       if (updated || (role === 'registered' && Date.parse(e.start) - now <= 7 * 86400000)) {
         add(updated ? 'updated' : 'soon', e.id, e.title, to, e.start, 'scheduled', e.status);

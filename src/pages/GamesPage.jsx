@@ -1,3 +1,4 @@
+import SectionNav from '../components/SectionNav.jsx';
 import '../styles/games.css';
 import { useEffect } from 'react';
 import { Link, useLocation } from 'react-router';
@@ -30,6 +31,7 @@ export default function GamesPage() {
   return (
     <div className="page">
       <PageHeader title={t('games.title')} subtitle={t('games.subtitle')} backTo="/community" />
+      <SectionNav section="community" />
 
       <div className="hub-grid">
         <Link to="/community/games/symbol-pairs" className="hub-card">

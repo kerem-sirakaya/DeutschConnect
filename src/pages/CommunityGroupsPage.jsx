@@ -1,10 +1,12 @@
+import { useCommunity } from '../state/CommunityContext.jsx';
+import SectionNav from '../components/SectionNav.jsx';
 import '../styles/chat.css';
 import { Link, useSearchParams } from 'react-router';
 import { useI18n } from '../i18n/LanguageContext.jsx';
 import { localize } from '../i18n/localize.js';
 import { roomTitle } from '../lib/chat.js';
 import { communityGroups, normalizeGroupFilter } from '../lib/communityGroups.js';
-import { useChatRooms, useChatStatus } from '../state/useChat.js';
+import { useChatRooms } from '../state/useChat.js';
 import PageHeader from '../components/PageHeader.jsx';
 import FilterChips from '../components/FilterChips.jsx';
 import EmptyState from '../components/EmptyState.jsx';
@@ -22,13 +24,15 @@ import { ChatStateNotice, formatChatTime } from '../components/chat/chatUi.jsx';
  */
 export default function CommunityGroupsPage() {
   const { t } = useI18n();
-  const status = useChatStatus();
+  const { status, enabled } = useCommunity();
 
   return (
     <div className="page">
       <PageHeader title={t('community.groups.title')} subtitle={t('community.groups.subtitle')} backTo="/community" />
+      <SectionNav section="community" />
       <ChatStateNotice result={status} />
-      {status.status === 'ready' && <GroupList />}
+      {status.status === 'ready' && !enabled && <p className="notice notice--info">{t('chat.errors.disabled')}</p>}
+      {enabled && <GroupList />}
     </div>
   );
 }

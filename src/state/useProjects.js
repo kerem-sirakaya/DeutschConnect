@@ -26,7 +26,9 @@ const useProjectRemote = (load, deps) => useRemote(load, () => null, deps, proje
  * eine Aktion gilt erst als erfolgreich, wenn die Datenbank sie bestätigt.
  */
 export function useProjectParticipation(ideaId) {
-  const refreshActivity = useActivity()?.memberships.reload;
+  const activity = useActivity();
+  const refreshActivity = activity?.memberships.reload;
+  const reloadPreferences = activity?.reloadPreferences;
   const enabled = isProfileId(ideaId); // nur echte Ideen-IDs (UUID) an die Datenbank schicken
   const result = useProjectRemote(
     (client) => (enabled ? fetchProjectState(client, ideaId) : Promise.resolve(null)),
@@ -42,6 +44,7 @@ export function useProjectParticipation(ideaId) {
       try {
         await operation(supabase);
         refreshActivity?.();
+        reloadPreferences?.();
         return { ok: true };
       } catch (error) {
         return { errorKey: projectErrorKey(error) };
@@ -50,7 +53,7 @@ export function useProjectParticipation(ideaId) {
         reload();
       }
     },
-    [enabled, reload, refreshActivity],
+    [enabled, reload, refreshActivity, reloadPreferences],
   );
 
   const actions = {

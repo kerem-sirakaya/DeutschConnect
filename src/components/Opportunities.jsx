@@ -48,12 +48,12 @@ function Grid({ choices }) {
 export function Recommendations({ compact = false }) {
   const { t, language } = useI18n();
   const { user, ideas, events, eventsLoad, ideasLoad } = useAppState();
-  const { memberships, prefs, now } = useActivity();
+  const { memberships, prefs, declined, now } = useActivity();
   const directory = usePublicProfiles();
   const tutoring = useTutoring();
   const choices = opportunities({
     user, now, language, events, ideas, profiles: directory.data ?? [], entries: tutoring.entries,
-    excludedIdeas: prefs.pending.map(key => key.split('|')[0]),
+    excludedIdeas: [...declined, ...prefs.pending.map(key => key.split('|')[0])],
     memberships: memberships.refreshing ? null : memberships.data, limit: compact ? 4 : 6,
   });
   const sources = [directory, tutoring, eventsLoad, ideasLoad, memberships];
@@ -72,13 +72,13 @@ export function Recommendations({ compact = false }) {
 
 export function SaveButton({ kind, item }) {
   const { t } = useI18n();
-  const { prefs, toggle, now, temporary } = useActivity();
+  const { prefs, toggle, now, deviceHint } = useActivity();
   if (kind === 'event' ? !futureEvent(item, now) : !openIdea(item)) return null;
   const key = kind + ':' + item.id;
   const saved = prefs.saved.includes(key);
   return (
     <button className="btn btn--secondary btn--sm save-opportunity" type="button" aria-pressed={saved}
-      title={t(temporary ? 'pulse.temporary' : 'pulse.device')} onClick={() => toggle('saved', key)}>
+      title={t(deviceHint)} onClick={() => toggle('saved', key)}>
       <Icon name={saved ? 'check' : 'star'} size={16} />{t(saved ? 'pulse.saved' : 'pulse.save')}
     </button>
   );
@@ -87,7 +87,7 @@ export function SaveButton({ kind, item }) {
 export function SavedOpportunities() {
   const { t } = useI18n();
   const { events, ideas, eventsLoad, ideasLoad } = useAppState();
-  const { prefs, now, temporary } = useActivity();
+  const { prefs, now, deviceHint } = useActivity();
   const tutoring = useTutoring();
   const choices = savedItems({ events, ideas, entries: tutoring.entries, saved: prefs.saved, now });
   const sources = [eventsLoad, ideasLoad, tutoring];
@@ -98,7 +98,7 @@ export function SavedOpportunities() {
       {choices.length > 0 && <Grid choices={choices} />}
       {!ready && <p role="status">{t(sources.some(s => s.status === 'loading') ? 'common.pageLoading' : 'pulse.partial')}</p>}
       {ready && !choices.length && <p className="muted">{t('pulse.saveHint')}</p>}
-      <p className="muted small">{t(temporary ? 'pulse.temporary' : 'pulse.device')}</p>
+      <p className="muted small">{t(deviceHint)}</p>
     </Section>
   );
 }

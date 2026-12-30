@@ -5,6 +5,13 @@ import { useI18n } from '../i18n/LanguageContext.jsx';
 // Unterbereiche eines Hauptbereichs (Muster „ModuleNavigation“ aus der Codex-Version).
 // Zeigt auf jeder Unterseite, wo man sich gerade befindet.
 export const SECTION_LINKS = {
+  community: [
+    { to: '/community', labelKey: 'discover.overview', exact: true },
+    { to: '/chat', labelKey: 'nav.chat' },
+    { to: '/community/people', labelKey: 'profiles.peopleTitle' },
+    { to: '/community/groups', labelKey: 'community.groups.title' },
+    { to: '/community/games', labelKey: 'games.title' },
+  ],
   discover: [
     { to: '/discover', labelKey: 'discover.overview', exact: true },
     { to: '/events', labelKey: 'nav.events' },

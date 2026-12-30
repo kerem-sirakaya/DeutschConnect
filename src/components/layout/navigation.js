@@ -1,15 +1,9 @@
-// Die sechs Hauptbereiche (Struktur aus der Codex-Version von Kerem, plus „Chatroom“) – gemeinsam genutzt
-// von der Bottom-Navigation (Smartphone/Tablet) und der Kopfleiste (Desktop).
-//
-// Bestehende Routen bleiben erhalten (Links, Lesezeichen, E-Mail-Rücksprünge):
-// /events und /ideas gehören jetzt zum Bereich „Entdecken“ (/network wurde entfernt und leitet auf /discover um).
+// Five direct destinations on desktop and mobile. Chat URLs stay stable.
 export const NAV_ITEMS = [
   { id: 'home', to: '/', labelKey: 'nav.home', icon: 'home' },
   { id: 'discover', to: '/discover', labelKey: 'nav.discover', icon: 'search' },
   { id: 'tutoring', to: '/tutoring', labelKey: 'nav.tutoring', icon: 'lightbulb' },
   { id: 'community', to: '/community', labelKey: 'nav.community', icon: 'users' },
-  // Eigener Bereich für den Chatroom (Gruppenräume, private Chats, Nachrichtenanfragen – alles unter /chat)
-  { id: 'chat', to: '/chat', labelKey: 'nav.chat', icon: 'chat' },
   { id: 'me', to: '/me', labelKey: 'nav.me', icon: 'user' },
 ];
 
@@ -17,8 +11,7 @@ const SECTION_PREFIXES = [
   ['discover', ['/discover', '/events', '/ideas']],
   ['tutoring', ['/tutoring']],
   // Spiele liegen unter /community/games; /games ist nur noch eine Weiterleitung dorthin (App.jsx)
-  ['community', ['/community', '/games']],
-  ['chat', ['/chat']],
+  ['community', ['/community', '/games', '/chat']],
   ['me', ['/me', '/about', '/login', '/register', '/forgot-password', '/reset-password']],
 ];
 
@@ -49,7 +42,7 @@ export function backFallbackForPath(pathname = '/') {
   if (NAV_ITEMS.some((item) => item.to === path)) return null;
   if (matchesPrefix(path, '/community/games') && path !== '/community/games') return '/community/games';
   if (matchesPrefix(path, '/community/people') && path !== '/community/people') return '/community/people';
-  if (matchesPrefix(path, '/community')) return '/community';
+  if (path === '/chat' || matchesPrefix(path, '/community')) return '/community';
   if (path === '/events' || path === '/ideas') return '/discover';
   if (matchesPrefix(path, '/events')) return '/events';
   if (matchesPrefix(path, '/ideas')) return '/ideas';

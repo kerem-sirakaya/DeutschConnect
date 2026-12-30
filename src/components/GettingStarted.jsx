@@ -16,11 +16,11 @@ const steps = [
 export default function GettingStarted({ home = false }) {
   const { user } = useAuth();
   const { t } = useI18n();
-  const { prefs, toggle, now, temporary } = useActivity();
+  const { prefs, toggle, now, temporary, syncStatus } = useActivity();
   const [open, setOpen] = useState(home);
   const done = steps.filter(([id]) => prefs.steps.includes(id)).length;
   const recent = now - Date.parse(user?.created_at) < 7 * 86400000;
-  if (home && (!recent || prefs.steps.includes('skip') || done === steps.length)) return null;
+  if (home && (['loading', 'offline'].includes(syncStatus) || !recent || prefs.steps.includes('skip') || done === steps.length)) return null;
   return (
     <section className="card guide">
       <button type="button" className="guide-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>

@@ -132,10 +132,10 @@ export function useChatRoom(roomId) {
   return { detail, messages, members, live, markDisplayed };
 }
 
-export function useChatConversations() {
+export function useChatConversations(enabled = true) {
   const { user, mode } = useAppState();
-  const conversations = useChatRemote(fetchConversations, [user.id]);
-  const requests = useChatRemote(fetchRequests, [user.id]);
+  const conversations = useChatRemote(enabled ? fetchConversations : async () => [], [user.id, enabled]);
+  const requests = useChatRemote(enabled ? fetchRequests : async () => [], [user.id, enabled]);
   useChatRealtime(
     'inbox',
     [{ table: 'chat_requests' }, { table: 'chat_conversations' }, { table: 'chat_messages' }],
@@ -143,7 +143,7 @@ export function useChatConversations() {
       conversations.reload();
       requests.reload();
     },
-    mode === 'account',
+    enabled && mode === 'account',
   );
   return { conversations, requests };
 }
@@ -253,14 +253,14 @@ function useReadTracking(target, loaded) {
  * Lädt neu bei neuen Nachrichten (Realtime + Sicherheitsnetz) und wenn eine Seite gelesen markiert.
  * Markiert selbst NIE etwas als gelesen.
  */
-export function useChatInbox() {
+export function useChatInbox(enabled = true) {
   const { user, mode } = useAppState();
-  const inbox = useChatRemote((client) => fetchInboxState(client).catch(() => null), [user.id]);
+  const inbox = useChatRemote((client) => enabled ? fetchInboxState(client).catch(() => null) : Promise.resolve(null), [user.id, enabled]);
   const { reload } = inbox;
   useEffect(() => {
     inboxListeners.add(reload);
     return () => inboxListeners.delete(reload);
   }, [reload]);
-  useChatRealtime('inbox-state', [{ table: 'chat_messages' }, { table: 'chat_room_members' }], reload, mode === 'account');
+  useChatRealtime('inbox-state', [{ table: 'chat_messages' }, { table: 'chat_room_members' }], reload, mode === 'account' && inbox.data instanceof Map);
   return inbox.status === 'ready' ? inbox.data : null;
 }

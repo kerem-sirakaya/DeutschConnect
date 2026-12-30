@@ -1,5 +1,9 @@
 {
   "pulse": {
+    "synced": "Okundu bilgisi, kaydedilenler ve ilk adımlar hesabınla eşitlenir.",
+    "offline": "Eşitleme kesildi. Değişiklikler yeniden denenecek.",
+    "groupsOff": "Sohbet açıldığında grup odaları kullanılabilir.",
+    "shortMe": "Ben",
     "title": "Bildirimler",
     "count": "Bildirimler · {count} okunmadı",
     "device": "Okundu bilgisi, kontrol listesi, kaydedilen etkinlik ve fikirler bu hesaba ve tarayıcıya özeldir.",
@@ -19,7 +23,7 @@
     "tutor_accepted": "Özel ders isteği kabul edildi",
     "tutor_declined": "Özel ders isteği reddedildi",
     "cancelled": "Etkinlik iptal edildi",
-    "updated": "Zaman veya durum değişti",
+    "updated": "Etkinlik güncellendi",
     "soon": "Yakında başlıyor",
     "interest": "İlgi alanın · {topic}",
     "history": "Etkinliklerine göre · {topic}",

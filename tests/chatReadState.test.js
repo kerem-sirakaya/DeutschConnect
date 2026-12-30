@@ -130,7 +130,8 @@ test('Verdrahtung: markiert wird erst nach dem Anzeigen – nie aus der Übersic
   assert.match(hooks, /canMarkRead\(\{ result, currentTarget: targetRef\.current, visible, attempted: attemptedTokens \}\)/);
   assert.match(hooks, /\.then\(\(\) => notifyInboxChanged\(\)\)/);
   assert.doesNotMatch(read('src', 'pages', 'ChatPage.jsx'), /markRead|chat_mark_read|markDisplayed/);
-  assert.match(read('src', 'pages', 'ChatPage.jsx'), /useChatInbox\(\)/);
+  assert.match(read('src', 'state', 'CommunityContext.jsx'), /useChatInbox\(enabled\)/);
+  assert.match(read('src', 'pages', 'ChatPage.jsx'), /inbox: readState/);
 });
 
 test('neuer Text in allen drei Sprachen', () => {

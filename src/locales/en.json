@@ -1,5 +1,9 @@
 {
   "pulse": {
+    "synced": "Read status, saved items and setup progress sync across devices.",
+    "offline": "Sync interrupted. Changes will be retried.",
+    "groupsOff": "Group rooms are available when chat is enabled.",
+    "shortMe": "Me",
     "title": "Notifications",
     "count": "Notifications · {count} unread",
     "device": "Read status, checklist and saved events and ideas are specific to this account and browser.",
@@ -19,7 +23,7 @@
     "tutor_accepted": "Tutoring request accepted",
     "tutor_declined": "Tutoring request declined",
     "cancelled": "Event cancelled",
-    "updated": "Time or status changed",
+    "updated": "Event updated",
     "soon": "Starting soon",
     "interest": "Your interest · {topic}",
     "history": "Based on your activity · {topic}",

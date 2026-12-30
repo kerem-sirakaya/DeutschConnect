@@ -45,14 +45,12 @@ test('Mitglied kehrt zum Ziel zurück und wechselt zwischen den Bereichen', asyn
   await fitsViewport(page);
   await page.locator('.section-nav a[href="/discover"]').click();
   await expect(page.locator('.hub-grid')).toBeVisible();
-  await page.locator('.bottom-nav button[aria-haspopup]').click();
-  await page.getByRole('dialog').locator('a[href="/tutoring"]').click();
+  await page.locator('.bottom-nav').locator('a[href="/tutoring"]').click();
   await expect(page.getByRole('searchbox')).toBeVisible();
   await fitsViewport(page);
   await page.locator('.tabs a[href*="contacts"]').click();
   await expect(page.getByText(de.tutoring.noIncoming)).toBeVisible();
-  await page.locator('.bottom-nav button[aria-haspopup]').click();
-  await page.getByRole('dialog').locator('a[href="/me"]').click();
+  await page.locator('.bottom-nav').locator('a[href="/me"]').click();
   await expect(page.locator('.profile-card')).toBeVisible();
   await fitsViewport(page);
   await page.locator('.profile-card a').click();
@@ -155,9 +153,7 @@ test('Kopfmenüs bleiben erreichbar und die Anmeldung ist in allen Akzentfarben 
 test('Nur eine bestätigte Admin-Rolle öffnet den getrennten Admin-Bereich', async ({ page }) => {
   await page.route('**/rest/v1/rpc/is_admin', (route) => route.fulfill({ json: true }));
   await login(page);
-  await page.locator('.bottom-nav button[aria-haspopup]').click();
-  await expect(page.getByRole('dialog').locator('a[href^="/admin"]')).toHaveCount(0);
-  await page.keyboard.press('Escape');
+  await expect(page.locator('.bottom-nav a[href^="/admin"]')).toHaveCount(0);
   await page.locator('.profile-menu__button').click();
   await page.locator('.profile-menu a[href="/admin"]').click();
   await expect(page.locator('h1')).toHaveText(de.admin.overview.title);

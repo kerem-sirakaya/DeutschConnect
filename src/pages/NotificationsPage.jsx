@@ -7,11 +7,11 @@ import PageHeader from '../components/PageHeader.jsx';
 
 export default function NotificationsPage() {
   const { t, language, locale } = useI18n();
-  const { feed, markRead, toggle, temporary, ready, loading, refresh, busy } = useActivity();
+  const { feed, markRead, toggle, deviceHint, ready, loading, refresh, busy } = useActivity();
   const format = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' });
   return (
     <div className="page inbox">
-      <PageHeader title={t('pulse.title')} backTo="/me" subtitle={t(temporary ? 'pulse.temporary' : 'pulse.device')} />
+      <PageHeader title={t('pulse.title')} backTo="/me" subtitle={t(deviceHint)} />
       <div className="pulse-tools">
         <button type="button" className="btn btn--secondary btn--sm" disabled={loading || busy} onClick={refresh}>
           <Icon name="refresh" size={16} />{t('pulse.refresh')}

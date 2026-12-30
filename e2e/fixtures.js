@@ -28,6 +28,10 @@ export const test = base.extend({
       const url = new URL(route.request().url());
       if (url.origin === baseURL) return route.continue();
       if (url.origin !== 'https://' + APPROVED_PUBLIC_HOST) return route.abort();
+      // Legacy schema fallback is intentional for the original Phase 3 fixtures.
+      if (url.pathname === '/rest/v1/rpc/dc_personalization') {
+        return route.fulfill({ status: 404, json: { code: 'PGRST202' } });
+      }
       return route.fulfill({ json: responses[url.pathname] ?? [] });
     });
     await use(context);

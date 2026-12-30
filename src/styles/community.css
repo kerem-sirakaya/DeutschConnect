@@ -1,0 +1,86 @@
+.nav-symbol { display: inline-flex; position: relative; }
+.chat-signal {
+  position: absolute;
+  right: -5px;
+  top: -3px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--color-primary);
+  border: 2px solid var(--color-surface);
+}
+.nav-short { display: none; }
+@media (max-width: 459px) {
+  .bottom-nav .main-nav__list { grid-template-columns: .82fr 1.07fr 1.06fr 1.29fr .76fr; }
+  .bottom-nav .main-nav__link { font-size: clamp(11px, 3.45vw, 13px); min-height: 60px; }
+  .bottom-nav .nav-short { display: inline; }
+  .bottom-nav .nav-full { display: none; }
+  :lang(tr) .bottom-nav .main-nav__list { grid-template-columns: 1.08fr .92fr 1.08fr 1.12fr .8fr; }
+}
+.community-grid, .game-links { display: grid; gap: 14px; }
+.community-grid > .card { min-width: 0; gap: 12px; padding: 18px; border-width: 1px; }
+.community-grid > [data-icon="chat"] { --tone: var(--color-primary); }
+.community-grid > [data-icon="gamepad"] { --tone: var(--ideas-tone); }
+.community-grid .section__head { margin: 0; }
+.community-grid .section__title { font-size: 1.06rem; }
+.community-grid .section__link { flex: none; }
+.community-grid .text-link { align-self: flex-start; }
+.community-grid .notice { margin: 0; }
+.community-row {
+  display: flex;
+  gap: 12px;
+  min-height: 52px;
+  align-items: center;
+  border-radius: var(--radius-md);
+  padding: 10px 12px;
+  background: color-mix(in srgb, var(--tone, var(--color-primary)) 6%, var(--color-surface));
+  color: var(--color-text);
+  font-size: .93rem;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.community-row:hover { background: var(--color-primary-soft); }
+.community-row > .icon { flex: none; color: color-mix(in srgb, var(--tone, var(--color-primary)) 68%, var(--color-text)); }
+.community-row > .icon:last-child { margin-left: auto; }
+.community-row strong, .community-row small { display: block; }
+.community-row small { margin-top: 3px; }
+.community-row .badge { white-space: normal; }
+.community-games > .community-row { background: var(--color-primary-soft); color: var(--color-primary-text); }
+.game-links { gap: 8px; }
+.sync-status { justify-content: center; flex-wrap: wrap; }
+@media (min-width: 480px) { .game-links { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 780px) {
+  .community-grid { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 18px; }
+  .community-grid > .card { display: flex; flex-direction: column; }
+  .community-grid > .card:not([data-icon="chat"]) > :is(.text-link,.community-row):last-child { margin-top: auto; }
+  .community-grid > [data-icon="chat"] > .community-row:nth-last-child(2) { margin-top: auto; }
+}
+@media (min-width: 780px) and (max-width: 990px) {
+  .game-links { grid-template-columns: 1fr; }
+}
+@media (min-width: 1050px) {
+  .app:has(.community,.member-home,.personal-dashboard,.discovery) {
+    --content-max: clamp(1160px, 90vw, 1440px);
+    --gutter: 24px;
+  }
+  .app :is(.site-footer, .topbar__inner) { max-width: var(--content-max); }
+  .community-grid > .card { padding: clamp(18px, 1.35vw, 26px); }
+  .community-row { min-height: clamp(50px, 5.7vh, 68px); }
+  .community-grid { gap: clamp(16px, 1.3vw, 24px); }
+  .community-grid .muted { max-width: 64ch; }
+  .personal-dashboard { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); align-items: start; }
+  .personal-dashboard > * { grid-column: 1 / -1; }
+  .personal-dashboard > :is(.guide,.inbox-summary) { grid-column: span 1; }
+  .personal-dashboard > .inbox-summary { min-height: 58px; display: flex; align-items: center; }
+  .discovery .opportunity-grid, .personal-dashboard__agenda, .discovery-results { gap: 18px; }
+  .member-home .home__grid > :last-child:nth-child(odd) { grid-column: auto; }
+  .member-home .home__grid { grid-template-columns: repeat(3,minmax(0,1fr)); }
+}
+@media (max-width: 480px) {
+  .community-grid > .card { padding: 12px; }
+  .community-grid .section__head { flex-wrap: wrap; }
+  .community-grid .section__title { font-size: 1rem; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .community-row { transition: background-color var(--motion-quick) ease; }
+}

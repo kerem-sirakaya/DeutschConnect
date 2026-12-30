@@ -1,3 +1,5 @@
+import { useCommunity } from '../state/CommunityContext.jsx';
+import SectionNav from '../components/SectionNav.jsx';
 import '../styles/chat.css';
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
@@ -22,7 +24,7 @@ import {
   searchMessages,
   setBlock,
 } from '../lib/chatApi.js';
-import { useChatBlocks, useChatConversations, useChatInbox, useChatRooms, useChatStatus } from '../state/useChat.js';
+import { useChatBlocks, useChatConversations, useChatRooms } from '../state/useChat.js';
 import PageHeader from '../components/PageHeader.jsx';
 import Tabs from '../components/Tabs.jsx';
 import Icon from '../components/Icon.jsx';
@@ -43,13 +45,12 @@ export default function ChatPage() {
   const { t, language } = useI18n();
   const [params] = useSearchParams();
   const tab = TABS.includes(params.get('tab')) ? params.get('tab') : 'rooms';
-  const status = useChatStatus();
-  const inbox = useChatConversations();
+  const { status, enabled, inbox: readState } = useCommunity();
+  const inbox = useChatConversations(enabled);
   // Lesestand (020): Vorschau + „ungelesen“ je Raum/Gespräch; null = nicht verfügbar → wie bisher
-  const readState = useChatInbox();
   const incoming = (inbox.requests.data ?? []).filter((r) => r.direction === 'incoming' && r.status === 'pending').length;
 
-  const ready = status.status === 'ready';
+  const ready = enabled;
   const role = status.data?.role ?? 'user';
 
   return (
@@ -65,7 +66,9 @@ export default function ChatPage() {
           ) : null
         }
       />
+      <SectionNav section="community" />
       <ChatStateNotice result={status} />
+      {!enabled && status.status === 'ready' && <p className="notice notice--info">{t('chat.errors.disabled')}</p>}
       {ready && !status.data.enabled && isStaffRole(role) && (
         <p className="notice notice--demo">{t('chat.staffPreview')}</p>
       )}

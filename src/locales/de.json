@@ -1,5 +1,9 @@
 {
   "pulse": {
+    "synced": "Lesestatus, Merkliste und erste Schritte werden mit deinem Konto synchronisiert.",
+    "offline": "Synchronisierung unterbrochen. Änderungen werden erneut versucht.",
+    "groupsOff": "Gruppenräume sind verfügbar, sobald der Chat freigeschaltet ist.",
+    "shortMe": "Ich",
     "title": "Benachrichtigungen",
     "count": "Benachrichtigungen · {count} ungelesen",
     "device": "Lesestatus, Checkliste und gemerkte Events und Ideen gelten für dieses Konto in diesem Browser.",
@@ -19,7 +23,7 @@
     "tutor_accepted": "Nachhilfeanfrage angenommen",
     "tutor_declined": "Nachhilfeanfrage abgelehnt",
     "cancelled": "Event abgesagt",
-    "updated": "Termin oder Status geändert",
+    "updated": "Event aktualisiert",
     "soon": "Bald geht’s los",
     "interest": "Dein Interesse · {topic}",
     "history": "Wie bei deinen Aktivitäten · {topic}",

@@ -381,3 +381,13 @@ Jeder Test: Aktion → **beide Konten neu laden** → Zustand muss bleiben.
 | G4 | Eventgruppe | Moderation: `/chat/moderation` → Räume → Event wählen → „Anlegen“ | nur veröffentlichte Events wählbar; Angemeldete sehen die Gruppe unter `/community/groups` |
 
 Ergebnisse → `docs/INTEGRATION_PROGRESS.md` (Spalte „DB-getestet“ bzw. „Browser-getestet“).
+
+## Phase 3.1 · Staging am 31.12.2026 (Ankara)
+
+Die additive Migration `021_personalization.sql` ist auf Staging angewendet. Abhängigkeiten sind die vorhandenen Profile, Events und Anmeldungen, das Archiv aus 008, der Kontocheck aus 012 sowie Projektanfragen aus 013. Die Nachhilfefunktionen verwenden 011 unverändert. Keine Änderung an 014, 018, 019 oder 020. Eine Ausführung auf anderen Umgebungen ist nicht freigegeben.
+
+- Vor 021 war der Stand mit 35 von 35 Katalogprüfungen bestätigt. Verschlüsselte Sicherung vom 30.12.2026 um 21:00 UTC, Verzeichnis `staging-2026-12-30T21-00-34-383Z`. Der Eigentümer hat für diesen Lauf die geprüfte lokale Sicherung freigegeben. Die zusätzliche externe Kopie dieses Stands steht aus.
+- Restore über isoliertes PostgreSQL 17 mit 65 erfolgreichen Vergleichen. Die bestehenden Positionslücken und der WAL-Zähler wurden erneut geprüft. Bei den zwei CHECK-Constraints für Nachhilfesprachen und Anfragetexte waren jeweils nur zusätzliche Klammern um die ersten beiden UND-Bedingungen unterschiedlich. Die Prüfung glich ausschließlich diese beiden konkreten, gleichwertigen Schreibweisen an.
+- Lokal bestand 021 einschließlich anonymer und kontofremder Zugriffsversuche, Idempotenz, Import nach Entfernung, Projektentscheidungen und Eventänderung. Nach Anwendung auf Staging bestanden die sieben Katalogprüfungen zu RLS, Tabellenrechten, RPC-Rechten, Trigger und fehlender Chatinstallation.
+- Echte Auth-/PostgREST-Tests mit zwei fiktiven Konten und drei getrennten Chrome-Kontexten gegen einen lokal bereitgestellten Staging-Build. Geprüft wurden Anmeldung, Profilfreigabe und Rücknahme, Lesezeichen, Fortschritt nach Verbindungsfehler, Projektannahme und -ablehnung, Lesestatus und Kontotrennung. Nachhilfe wurde über die API geprüft. Temporäre Testprojekte und Nachhilfeeinträge wurden entfernt. Beide Entwicklerkonten bleiben privat. Registrierung bleibt aus.
+- Bei Fehlern zuerst die vorherige Frontend-Version benutzen und den Datenbankstand erhalten. Kein automatischer Restore und keine Löschung der neuen Tabelle. Die Sicherung enthält keine nach 021 angelegten Konten oder späteren Änderungen. Details in [PERSONALIZATION.md](PERSONALIZATION.md).
