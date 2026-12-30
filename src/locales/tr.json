@@ -327,6 +327,7 @@
     }
   },
   "me": {
+    "interestPrompt": "Sana uygun etkinlikleri daha kolay bulmak için ilgi alanlarını seç.",
     "title": "Alanım",
     "profile": "Profil",
     "stats": {
@@ -1083,7 +1084,7 @@
     "statePrivate": "Gizli",
     "fields": {
       "isPublic": "Profilimi diğer öğrencilere görünür yap",
-      "isPublicHint": "Giriş yapmış diğer öğrenciler adını görür. Hesabı olmayan ziyaretçiler hiçbir şey görmez.",
+      "isPublicHint": "Doğrulanmış hesaplar dizinde adını görebilir. Başka hangi bilgileri paylaşacağını aşağıdan seçebilirsin.",
       "school": "Okulu göster",
       "interests": "İlgi alanlarını göster",
       "projects": "Proje önerilerini ve proje üyeliklerini göster",

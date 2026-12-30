@@ -159,7 +159,7 @@
     aspect-ratio: auto;
     /* Platz für Kopfzeile, Rückweg, Titel, Punkte, Steuerung und Bottom-Navigation.
        svh bleibt auch beim Ein-/Ausblenden der Browserleiste stabil. */
-    height: clamp(160px, calc(100svh - 410px), 460px);
+    height: clamp(160px, calc(100svh - 398px), 460px);
   }
 }
 

@@ -246,3 +246,18 @@ dialog:not([open])::backdrop { opacity: 0; }
     max-height: calc(100dvh - var(--topbar-height) - var(--bottom-nav-space) - 24px);
   }
 }
+
+.profile-labels { display: flex; gap: 6px; flex-wrap: wrap; }
+.profile-card__name { overflow-wrap: anywhere; }
+.profile-card.card {
+  border: 1px solid var(--color-primary-border);
+  background: linear-gradient(110deg, var(--color-primary-soft), transparent 78%), var(--color-surface);
+}
+.empty-state { background: var(--color-surface); border-width: 1px; }
+.empty-state__icon { background: var(--color-primary-soft); color: var(--color-primary-text); }
+.empty-state__body { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 599px) {
+  .arcade-game .arcade-actions { gap: 6px; }
+  .arcade-game .arcade-actions > .btn { padding-inline: 10px; }
+  .arcade-field { scroll-margin-block: var(--bottom-nav-space); }
+}

@@ -327,6 +327,7 @@
     }
   },
   "me": {
+    "interestPrompt": "Wähle Interessen, damit du passende Veranstaltungen leichter findest.",
     "title": "Mein Bereich",
     "profile": "Profil",
     "stats": {
@@ -1083,7 +1084,7 @@
     "statePrivate": "Privat",
     "fields": {
       "isPublic": "Profil für andere Schüler:innen sichtbar machen",
-      "isPublicHint": "Andere angemeldete Schüler:innen sehen dann deinen Vornamen. Besucher:innen ohne Konto sehen nichts.",
+      "isPublicHint": "Bestätigte Konten sehen deinen Vornamen im Verzeichnis. Du entscheidest unten, welche weiteren Angaben du teilst.",
       "school": "Schule anzeigen",
       "interests": "Interessen anzeigen",
       "projects": "Projektvorschläge und Projekt-Mitgliedschaften anzeigen",

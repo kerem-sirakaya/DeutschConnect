@@ -55,10 +55,13 @@ export default function MePage() {
             {/* Schulname fehlt bei ausgeblendeter Schule → kein loses „·“ */}
             {[user.school?.name, t('profile.grade', { grade: user.grade })].filter(Boolean).join(' · ')}
           </p>
-          <span className="badge badge--info">{t('profile.realAccount')}</span>
+          <div className="profile-labels">
+            <span className="badge badge--info">{t('profile.realAccount')}</span>
+            {sharing.data && <span className="badge">{sharingLabel}</span>}
+          </div>
         </div>
         <Link to="/me/settings" className="btn btn--secondary btn--sm profile-card__switch">
-          {t('auth.accountTitle')}
+          {t('settings.title')}
         </Link>
       </section>
 
@@ -85,7 +88,7 @@ export default function MePage() {
         {user.interests.length > 0 ? (
           <TopicTags topics={user.interests} highlight={user.interests} />
         ) : (
-          <p className="muted">{t('me.noInterests')}</p>
+          <Link className="text-link" to="/me/interests">{t('me.interestPrompt')}</Link>
         )}
       </Section>
 

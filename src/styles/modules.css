@@ -442,6 +442,7 @@
 
 .people-list {
   display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
   gap: 10px;
   margin: 16px 0 0;
   padding: 0;
@@ -456,6 +457,8 @@
 
 .person-card {
   display: flex;
+  height: 100%;
+  border-width: 1px;
   align-items: center;
   gap: 14px;
   color: var(--color-text);

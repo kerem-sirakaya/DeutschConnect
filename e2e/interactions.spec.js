@@ -65,3 +65,16 @@ test('Navigation tracks follow history, tabs and resize with reduced motion', as
   expect(await desktop.evaluate(el => getComputedStyle(el, '::before').transitionDuration)).toBe('0s');
   await fitsViewport(page);
 });
+
+test('Small screens: game controls and menus stay reachable', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto('/community/games/paper-flight');
+  await expect(page.locator('.arcade-canvas')).toBeVisible();
+  await fitsViewport(page);
+  await page.setViewportSize({ width: 568, height: 320 });
+  await page.locator('.accent-menu__button').click();
+  await page.locator('.accent-menu__option').last().click();
+  await expect(page.locator('.accent-menu__panel')).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.accent-menu__panel')).toBeHidden();
+});

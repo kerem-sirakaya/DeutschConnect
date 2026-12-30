@@ -327,6 +327,7 @@
     }
   },
   "me": {
+    "interestPrompt": "Choose interests to find events that suit you.",
     "title": "My Area",
     "profile": "Profile",
     "stats": {
@@ -1083,7 +1084,7 @@
     "statePrivate": "Private",
     "fields": {
       "isPublic": "Make my profile visible to other students",
-      "isPublicHint": "Other signed-in students will then see your first name. Visitors without an account see nothing.",
+      "isPublicHint": "Verified accounts can see your first name in the directory. Choose which other details to share below.",
       "school": "Show school",
       "interests": "Show interests",
       "projects": "Show project proposals and project memberships",
