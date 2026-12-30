@@ -24,7 +24,7 @@
 --   * Profile bleiben PRIVAT (Policy aus 001 unverändert).
 --
 -- Datenschutz (Schüler:innen sind minderjährig):
---   * In Listen sieht man von fremden Einträgen nur Schule + Inhalt, KEINEN Namen
+--   * In Listen sieht man von fremden Einträgen den Inhalt, KEINEN Namen
 --     (gleiches Prinzip wie bei Ideen).
 --   * Wer eine Anfrage sendet, gibt dem/der Ersteller:in damit den eigenen Vornamen frei.
 --   * Den Vornamen des/der Erstellers:in sieht der/die Absender:in erst, wenn die Anfrage
@@ -220,6 +220,13 @@ create policy "tutoring_saves: eigene" on public.tutoring_saves
 -- -----------------------------------------------------------------------------
 -- 4) Liste der Einträge (mit Merk-/Anfragestatus, ohne fremde Namen)
 -- -----------------------------------------------------------------------------
+-- 012 ersetzt die sichere Voreinstellung durch die echte Profilfreigabe.
+create or replace function public.dc_school_visible(p_id uuid)
+returns boolean language sql stable security definer set search_path = '' as $$
+  select false;
+$$;
+revoke all on function public.dc_school_visible(uuid) from public, anon, authenticated;
+
 drop function if exists public.tutoring_list_entries();
 create function public.tutoring_list_entries()
 returns table (
@@ -241,7 +248,7 @@ begin
     raise exception 'Nicht angemeldet' using errcode = '42501';
   end if;
   return query
-    select e.id, e.school_id, e.kind, e.subject, e.topics, e.description,
+    select e.id, case when e.owner_id = uid or public.dc_school_visible(e.owner_id) then e.school_id end, e.kind, e.subject, e.topics, e.description,
            e.availability, e.languages, e.format, e.status, e.created_at, e.updated_at,
            e.owner_id = uid,
            exists (select 1 from public.tutoring_saves s where s.entry_id = e.id and s.user_id = uid),
@@ -251,7 +258,8 @@ begin
                where r.entry_id = e.id and r.status = 'pending')
            else 0 end
     from public.tutoring_entries e
-    where e.status = 'active' or e.owner_id = uid
+    -- Gleiche ausgeblendete Schule wie HIDDEN_SCHOOL_IDS vor der Maskierung berücksichtigen.
+    where (e.status = 'active' and e.school_id <> 'anka') or e.owner_id = uid
     order by e.created_at desc;
 end;
 $$;
@@ -425,7 +433,7 @@ begin
            case when e.status = 'active' then e.subject end,
            case when e.status = 'active' then e.topics end, e.status,
            case when r.status = 'accepted' then p.first_name else null end,
-           case when e.status = 'active' then e.school_id end,
+           case when e.status = 'active' and public.dc_school_visible(e.owner_id) then e.school_id end,
            r.message, r.status, r.response_note, r.created_at, r.responded_at,
            case when r.status = 'accepted' then e.owner_id else null end
       from public.tutoring_requests r

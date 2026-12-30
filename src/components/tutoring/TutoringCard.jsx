@@ -17,7 +17,7 @@ export default function TutoringCard({ entry }) {
         <span className="task-card__eyebrow">
           <span>{t(`tutoring.kind.${entry.kind}`)}</span>
           {/* ausgeblendete Schule (src/data/schools.js): weder Name noch ID anzeigen */}
-          {!isHiddenSchool(entry.schoolId) && <span>{school?.shortName ?? entry.schoolId}</span>}
+          {entry.schoolId && !isHiddenSchool(entry.schoolId) && <span>{school?.shortName ?? entry.schoolId}</span>}
         </span>
         <span className="task-card__title">
           {entryText(entry, 'subject', language)} · {entryText(entry, 'topics', language)}

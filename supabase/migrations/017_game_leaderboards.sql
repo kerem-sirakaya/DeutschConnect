@@ -14,7 +14,7 @@
 --
 -- Abhängigkeiten:
 --   * Pflicht: 001 (profiles: id = auth.users.id, first_name).
---   * Pflicht: 012 (nur für die gleiche Grundhaltung „Profile sind privat“; keine Tabelle daraus nötig) –
+--   * Pflicht: 012 (dc_verified_account schützt die Anzeige von Vornamen) –
 --     Teil 0 prüft trotzdem, dass 012 ausgeführt ist, damit die Reihenfolge der Integration stimmt.
 --   * Unabhängig von 005–011, 013 (kein is_admin(), kein pg_cron).
 --
@@ -57,7 +57,7 @@ begin
   if to_regclass('public.profiles') is null then
     raise exception 'ABBRUCH: Bitte zuerst Migration 001 ausführen.';
   end if;
-  if to_regclass('public.profile_sharing') is null then
+  if to_regclass('public.profile_sharing') is null or to_regprocedure('public.dc_verified_account(uuid)') is null then
     raise exception 'ABBRUCH: Bitte zuerst Migration 012 ausführen.';
   end if;
 end;
@@ -277,11 +277,11 @@ begin
     )
     select (select me.best_score from me),
            opt.visible,
-           case when opt.visible and exists (select 1 from me) then
+           case when opt.visible and public.dc_verified_account(uid) and exists (select 1 from me) then
              (select count(*)::integer + 1
                 from public.game_scores s
                 join public.game_leaderboard_optin o on o.user_id = s.user_id and o.visible
-               where s.game = p_game and s.best_score > (select me.best_score from me))
+               where s.game = p_game and public.dc_verified_account(s.user_id) and s.best_score > (select me.best_score from me))
            end
       from opt;
 end;
@@ -316,7 +316,8 @@ begin
       from public.game_scores s
       join public.game_leaderboard_optin o on o.user_id = s.user_id and o.visible
       join public.profiles p on p.id = s.user_id
-     where s.game = p_game
+     where s.game = p_game and public.dc_verified_account(s.user_id)
+       and (select public.dc_verified_account(uid))
      order by s.best_score desc, s.achieved_at asc, s.user_id
      limit 10;
 end;

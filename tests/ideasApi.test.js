@@ -71,12 +71,16 @@ test('nur fremde UND freigegebene Ideen dürfen unterstützt werden', () => {
 
 test('Laden: Ideen, eigene Unterstützungen und Zahlen; unsichtbare Unterstützungen ausgeblendet', async () => {
   const client = fakeClient({
-    ideas: { data: [row()], error: null },
+    'rpc:list_visible_ideas': { data: [row({ author_id: null, school_id: null })], error: null },
     idea_supports: { data: [{ idea_id: 'idea-1' }, { idea_id: 'versteckt' }], error: null },
     'rpc:get_idea_support_counts': { data: [{ idea_id: 'idea-1', supporters: '3' }], error: null },
   });
   const state = await fetchIdeasState(client, 'me');
   assert.equal(state.ideas.length, 1);
+  assert.equal(state.ideas[0].authorId, null);
+  assert.equal(state.ideas[0].schoolId, null);
+  assert.equal(canSupportIdea(state.ideas[0], 'me'), true);
+  assert.equal(client.calls.some(call => call.key === 'ideas'), false);
   assert.deepEqual(state.supported, ['idea-1']);
   assert.deepEqual(state.counts, { 'idea-1': 3 });
   const supportsCall = client.calls.find((c) => c.key === 'idea_supports');

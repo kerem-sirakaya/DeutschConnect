@@ -28,7 +28,7 @@ function backend() {
   const rows = {
     events: [{ id: 'e' }],
     event_registrations: [{ event_id: 'e', status: 'registered' }],
-    ideas: [{ id: 'i' }],
+    list_visible_ideas: [{ id: 'i' }],
     idea_supports: [{ idea_id: 'i' }],
     get_idea_support_counts: [{ idea_id: 'i', supporters: 2 }],
   };
@@ -66,7 +66,7 @@ test('Eventfehler lässt Ideen und Unterstützungen verfügbar, Retry lädt nur 
 
 test('Ideenfehler lässt Events und Anmeldungen verfügbar', async () => {
   const db = backend();
-  db.rows.ideas = offline;
+  db.rows.list_visible_ideas = offline;
   const [events, ideas] = await Promise.all([request(db.events), request(db.ideas)]);
   assert.equal(loadStatus(user.id, ideas), 'error');
   assert.equal(loadStatus(user.id, events), 'ready');

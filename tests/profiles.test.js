@@ -174,7 +174,7 @@ test('Migration 012: privat als Standard, kein anon, SECURITY DEFINER mit festem
   const publicPart = sql.slice(sql.indexOf('4) Öffentliche Profile'), sql.indexOf('5) Ausführrechte'));
   assert.ok(!/grade/.test(publicPart), 'grade darf in öffentlichen Funktionen nicht vorkommen');
   // Fremde Profile nur mit is_public
-  assert.match(publicPart, /p\.id = uid or coalesce\(s\.is_public, false\)/);
+  assert.match(publicPart, /p\.id = uid or \(s\.is_public and public\.dc_verified_account\(uid\)\s+and public\.dc_verified_account\(p\.id\)\)/);
   // Keine Änderung an den Policies von profiles
   assert.ok(!/policy[^;]*on public\.profiles/i.test(sql));
 });

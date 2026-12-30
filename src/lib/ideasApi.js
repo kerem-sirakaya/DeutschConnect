@@ -4,7 +4,7 @@
  * Reine Funktionen: Der Supabase-Client wird übergeben (testbar mit
  * tests/ideasApi.test.js, ohne echte Datenbank).
  *
- * Datenbank-Regeln (RLS, siehe supabase/migrations/001 + 004):
+ * Datenbank-Regeln (RLS, siehe supabase/migrations/001 + 004 + 012):
  *   - ideas lesen: freigegebene Ideen (collecting/review/planned) + alle EIGENEN
  *   - ideas anlegen: nur als man selbst, nur für die eigene Schule, Status 'submitted'
  *   - ideas löschen: nur eigene; ändern: gar nicht (Status ändern nur Admins)
@@ -43,7 +43,7 @@ export function canSupportIdea(idea, userId) {
 }
 
 export async function fetchIdeas(client) {
-  const { data, error } = await client.from('ideas').select(IDEA_COLUMNS).order('created_at', { ascending: false });
+  const { data, error } = await client.rpc('list_visible_ideas');
   if (error) throw error;
   return (data ?? []).map(mapDbIdea);
 }

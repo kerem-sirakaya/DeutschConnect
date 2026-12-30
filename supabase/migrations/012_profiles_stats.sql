@@ -13,7 +13,7 @@
 --   * Pflicht: 001 (profiles, schools, events, event_registrations, ideas, idea_supports).
 --   * Optional: 011 (Nachhilfe). Fehlt 011, liefern die Nachhilfe-Zahlen NULL
 --     ("noch nicht verfügbar" – keine erfundene 0). Geprüft wird zur Laufzeit.
---   * Unabhängig von 002–010 (kein is_admin(), kein events.archived_at, kein pg_cron).
+--   * Nach 004 und 006. Benötigt lesbare Auth-Verifizierung für die Eigentümerrolle.
 --
 -- Grundsatz: PRIVAT IST STANDARD.
 --   * Neue Tabelle profile_sharing: EINE Zeile pro Person, nur sie selbst darf sie lesen
@@ -28,8 +28,8 @@
 --   * Ein privates und ein nicht existierendes Profil sehen von außen GLEICH aus
 --     (keine Zeile) – man kann nicht ausprobieren, wer ein Konto hat.
 --
--- Was ändert sich NICHT?
---   * Keine bestehende Tabelle, Policy, Funktion oder Berechtigung aus 001–011.
+-- Ersetzt die Unterstützungsprüfung von 004 und ergänzt eine restriktive Ideen-Policy.
+-- Listen über list_visible_ideas() lesen. Direkte Lesezugriffe bleiben auf eigene Ideen beschränkt.
 --
 -- "Projekte" im Profil: Projekt-MITGLIEDSCHAFTEN gibt es in der Datenbank noch nicht
 -- (Integrationsstufe 6, Migration 013). Bis dahin zeigt das Profil die eigenen
@@ -64,6 +64,66 @@ create table if not exists public.profile_sharing (
   show_activity  boolean not null default false,
   updated_at     timestamptz not null default now()
 );
+
+-- Auth ist die maßgebliche Quelle für bestätigte Konten. Keine abfragbare Nutzersuche.
+create or replace function public.dc_verified_account(p_id uuid)
+returns boolean language sql stable security definer set search_path = '' as $$
+  select exists (
+    select 1 from auth.users u
+     where u.id = p_id and u.email_confirmed_at is not null
+       and u.is_anonymous is false and u.deleted_at is null
+       and (u.banned_until is null or u.banned_until <= now())
+  );
+$$;
+revoke all on function public.dc_verified_account(uuid) from public, anon, authenticated;
+
+-- Einträge, Team- und Projektlisten dürfen nie über die Freigabe des Autors hinausgehen.
+create or replace function public.dc_school_visible(p_id uuid)
+returns boolean language sql stable security definer set search_path = '' as $$
+  select public.dc_verified_account(auth.uid()) and public.dc_verified_account(p_id)
+    and exists (select from public.profile_sharing s
+                 where s.user_id = p_id and s.is_public and s.show_school);
+$$;
+revoke all on function public.dc_school_visible(uuid) from public, anon, authenticated;
+
+-- Fremde Ideen nur als gefilterte Projektion. Das Zielpublikum (school_ids)
+-- bleibt sichtbar. Die ID des Autors braucht nur das eigene Konto.
+create or replace function public.list_visible_ideas()
+returns table (id uuid, author_id uuid, school_id text, title text, summary text,
+               description text, topics text[], format text, school_ids text[],
+               status text, created_at timestamptz)
+language sql stable security definer set search_path = '' as $$
+  select i.id, case when i.author_id = auth.uid() then i.author_id end,
+         case when i.author_id = auth.uid() or public.dc_school_visible(i.author_id)
+              then i.school_id end,
+         i.title, i.summary, i.description, i.topics, i.format, i.school_ids, i.status, i.created_at
+    from public.ideas i
+   where auth.uid() is not null
+     -- Entspricht HIDDEN_SCHOOL_IDS vor dem Maskieren der Schul-ID.
+     and (i.author_id = auth.uid() or (i.school_id <> 'anka' and i.status in ('collecting', 'review', 'planned')))
+   order by i.created_at desc, i.id;
+$$;
+revoke all on function public.list_visible_ideas() from public, anon, authenticated;
+grant execute on function public.list_visible_ideas() to authenticated;
+
+-- Eine zusätzliche restriktive Policy schützt auch bei weiteren permissiven Policies.
+drop policy if exists "ideas: direkte Abfrage nur eigene" on public.ideas;
+create policy "ideas: direkte Abfrage nur eigene" on public.ideas as restrictive
+  for select to authenticated using (author_id = (select auth.uid()));
+
+-- RLS für direkte SELECTs würde den bisherigen EXISTS-Test aus 004 blockieren.
+-- Diese Prüfung liefert weder den Namen noch die ID oder Schule des Autors.
+create or replace function public.dc_can_support_idea(p_idea_id uuid)
+returns boolean language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.ideas i where i.id = p_idea_id
+    and i.author_id <> auth.uid() and i.status in ('collecting', 'review', 'planned'));
+$$;
+revoke all on function public.dc_can_support_idea(uuid) from public, anon, authenticated;
+grant execute on function public.dc_can_support_idea(uuid) to authenticated;
+drop policy if exists "supports: eigene anlegen" on public.idea_supports;
+create policy "supports: eigene anlegen" on public.idea_supports
+  for insert to authenticated
+  with check (user_id = (select auth.uid()) and public.dc_can_support_idea(idea_id));
 
 create or replace function public.profile_sharing_touch()
 returns trigger
@@ -242,7 +302,8 @@ begin
            case when s.show_interests then p.interests else '{}'::text[] end
       from public.profile_sharing s
       join public.profiles p on p.id = s.user_id
-     where s.is_public
+     where s.is_public and public.dc_verified_account(p.id)
+       and (select public.dc_verified_account(auth.uid()))
      order by lower(p.first_name), p.id;
 end;
 $$;
@@ -312,7 +373,8 @@ begin
       from public.profiles p
       left join public.profile_sharing s on s.user_id = p.id
      where p.id = p_user_id
-       and (p.id = uid or coalesce(s.is_public, false));
+       and (p.id = uid or (s.is_public and public.dc_verified_account(uid)
+            and public.dc_verified_account(p.id)));
 end;
 $$;
 
@@ -368,7 +430,12 @@ begin
                 and policyname <> 'profiles: eigenes Profil lesen') then
     raise exception 'ABBRUCH: unerwartete Lese-Policy auf profiles – Profile müssen privat bleiben';
   end if;
-  foreach f in array array['public.get_my_activity_stats()', 'public.list_public_profiles()',
+  if has_function_privilege('authenticated', 'public.dc_verified_account(uuid)', 'execute')
+     or has_function_privilege('authenticated', 'public.dc_school_visible(uuid)', 'execute') then
+    raise exception 'Interne Datenschutzfunktionen dürfen nicht öffentlich aufrufbar sein';
+  end if;
+  foreach f in array array['public.list_visible_ideas()', 'public.dc_can_support_idea(uuid)',
+                           'public.get_my_activity_stats()', 'public.list_public_profiles()',
                            'public.get_public_profile(uuid)',
                            'public.save_profile_sharing(boolean,boolean,boolean,boolean,boolean)'] loop
     if has_function_privilege('anon', f, 'execute') then

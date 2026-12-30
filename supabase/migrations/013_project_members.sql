@@ -44,7 +44,7 @@ begin
   if to_regclass('public.ideas') is null or to_regclass('public.profiles') is null then
     raise exception 'ABBRUCH: Bitte zuerst Migration 001 ausführen.';
   end if;
-  if to_regclass('public.profile_sharing') is null then
+  if to_regclass('public.profile_sharing') is null or to_regprocedure('public.dc_verified_account(uuid)') is null then
     raise exception 'ABBRUCH: Bitte zuerst Migration 012 ausführen.';
   end if;
 end;
@@ -269,7 +269,7 @@ begin
   end if;
   v_is_member := exists (select 1 from public.idea_members m
                           where m.idea_id = p_idea_id and m.user_id = uid and m.status = 'member');
-  if v_author <> uid and not v_is_member then
+  if not public.dc_verified_account(uid) or (v_author <> uid and not v_is_member) then
     return;
   end if;
   return query
@@ -280,6 +280,7 @@ begin
       join public.profiles p on p.id = m.user_id
       left join public.profile_sharing s on s.user_id = m.user_id
      where m.idea_id = p_idea_id
+       and public.dc_verified_account(m.user_id)
        and (m.status = 'member' or (m.status = 'requested' and v_author = uid))
      order by m.status, m.requested_at;
 end;
@@ -303,7 +304,8 @@ begin
     raise exception 'Nicht angemeldet' using errcode = '42501';
   end if;
   return query
-    select i.id, i.title, i.summary, i.status, i.school_id, m.status,
+    select i.id, i.title, i.summary, i.status,
+           case when public.dc_school_visible(i.author_id) then i.school_id end, m.status,
            (select count(*)::integer from public.idea_members x
              where x.idea_id = i.id and x.status = 'member'),
            m.requested_at
@@ -333,13 +335,14 @@ begin
     raise exception 'Nicht angemeldet' using errcode = '42501';
   end if;
   return query
-    select i.id, i.title, i.summary, i.status, case when s.show_school then i.school_id end
+    select i.id, i.title, i.summary, i.status, case when s.show_school and public.dc_school_visible(i.author_id) then i.school_id end
       from public.idea_members m
       join public.ideas i on i.id = m.idea_id
       join public.profile_sharing s on s.user_id = m.user_id
      where m.user_id = p_user_id and m.status = 'member'
        and i.status in ('collecting', 'review', 'planned')
-       and s.show_projects and (s.is_public or m.user_id = uid)
+       and s.show_projects and (m.user_id = uid or (s.is_public
+         and public.dc_verified_account(m.user_id) and public.dc_verified_account(uid)))
      order by m.decided_at desc nulls last;
 end;
 $$;

@@ -28,13 +28,14 @@ test('011: Kontaktprüfung und Merkberechtigung sind explizit auf angemeldete Ap
 
 test('011: weder Merkliste noch Anfrage öffnen geschlossene Inserate, Kontakte behalten ihre Historie', () => {
   const entries = body(tutoring, 'tutoring_list_entries');
-  assert.ok(entries.includes("where e.status = 'active' or e.owner_id = uid order by"));
+  assert.ok(entries.includes("where (e.status = 'active' and e.school_id <> 'anka') or e.owner_id = uid order by"));
   const request = body(tutoring, 'tutoring_list_requests');
   assert.ok(request.includes('p.first_name, null::text'));
   const outgoing = request.split('union all')[1];
-  for (const field of ['subject', 'kind', 'topics', 'school_id']) {
+  for (const field of ['subject', 'kind', 'topics']) {
     assert.ok(outgoing.includes("case when e.status = 'active' then e." + field + ' end'));
   }
+  assert.ok(outgoing.includes("case when e.status = 'active' and public.dc_school_visible(e.owner_id) then e.school_id end"));
   assert.ok(outgoing.includes('where r.sender_id = uid'));
   assert.ok(outgoing.includes("case when r.status = 'accepted' then e.owner_id else null end"));
   assert.ok(body(tutoring, 'tutoring_send_request').includes('on conflict (entry_id, sender_id) do nothing'));
@@ -43,7 +44,7 @@ test('011: weder Merkliste noch Anfrage öffnen geschlossene Inserate, Kontakte 
 test('012 und 013: Schul-ID auch in Projektlisten und im Team nur nach Freigabe', () => {
   assert.ok(body(profiles, 'get_public_profile').includes("'school_id', case when s.show_school then i.school_id end"));
   assert.ok(body(projects, 'project_get_team').includes('case when s.is_public and s.show_school then p.school_id end'));
-  assert.ok(body(projects, 'list_public_memberships').includes('case when s.show_school then i.school_id end'));
+  assert.ok(body(projects, 'list_public_memberships').includes('case when s.show_school and public.dc_school_visible(i.author_id) then i.school_id end'));
 });
 
 test('013: Freigabe in allen Teamlisten, atomare Wiederanfrage nur nach Ablehnung oder Austritt', () => {

@@ -15,9 +15,9 @@ const responses = {
     ...activity, id: 'test-event', title: 'Testworkshop', host_school_id: school.id,
     status: 'confirmed', start_at: '2099-05-04T10:00:00Z', duration_minutes: 60,
   }],
-  '/rest/v1/ideas': [{
-    ...activity, id: 'test-idea', title: 'Testprojekt', school_id: school.id,
-    author_id: 'another-member', status: 'collecting', created_at: '2026-01-01T10:00:00Z',
+  '/rest/v1/rpc/list_visible_ideas': [{
+    ...activity, id: 'ae321000-a123-4000-8000-000000000001', title: 'Testprojekt', school_id: null,
+    author_id: null, status: 'collecting', created_at: '2026-01-01T10:00:00Z',
   }],
 };
 

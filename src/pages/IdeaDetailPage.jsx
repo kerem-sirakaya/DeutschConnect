@@ -89,11 +89,11 @@ export default function IdeaDetailPage() {
 
           <InfoList
             items={[
-              {
+              ...(isOwn || school ? [{
                 icon: 'school',
                 label: t('ideaDetail.from'),
-                value: isOwn ? t('ideaDetail.fromYou') : t('ideaDetail.fromStudentOf', { school: school?.name ?? '' }),
-              },
+                value: isOwn ? t('ideaDetail.fromYou') : t('ideaDetail.fromStudentOf', { school: school.name }),
+              }] : []),
               {
                 icon: 'clock',
                 label: t('ideaDetail.submitted'),

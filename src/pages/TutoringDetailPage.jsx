@@ -80,7 +80,7 @@ export default function TutoringDetailPage() {
           <InfoList
             items={[
               // ausgeblendete Schule (eigener Eintrag): keine Schulzeile – weder Name noch ID
-              ...(isHiddenSchool(entry.schoolId) ? [] : [{ icon: 'school', label: t('tutoring.school'), value: school?.name ?? entry.schoolId }]),
+              ...(!entry.schoolId || isHiddenSchool(entry.schoolId) ? [] : [{ icon: 'school', label: t('tutoring.school'), value: school?.name ?? entry.schoolId }]),
               { icon: 'globe', label: t('tutoring.languagesLabel'), value: entry.languages.map((c) => t(`tutoring.languages.${c}`)).join(' · ') },
               { icon: 'mapPin', label: t('tutoring.formatLabel'), value: t(`tutoring.formats.${entry.format}`) },
               { icon: 'clock', label: t('tutoring.fields.availability'), value: entryText(entry, 'availability', language) },

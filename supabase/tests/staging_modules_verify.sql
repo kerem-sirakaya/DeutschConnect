@@ -35,8 +35,27 @@ with tables(step, tbl, policies) as (
     ('017','game_my_status(text)',true,true),
     ('017','game_leaderboard(text)',true,true)
 )
+-- Zusätzliche RPCs als Teil der zugehörigen Tabellenprüfung (weiterhin 35 Ergebnisse).
+, privacy(step, signature, app_access) as (
+  values ('011','dc_school_visible(uuid)',false),
+         ('012','dc_verified_account(uuid)',false),
+         ('012','list_visible_ideas()',true),
+         ('012','dc_can_support_idea(uuid)',true)
+)
 select t.step, t.tbl as object_name, coalesce(
-  c.relkind = 'r' and c.relrowsecurity
+  not exists (
+    select 1 from privacy d
+    left join pg_proc p on p.oid = to_regprocedure('public.' || d.signature)
+    where d.step = t.step and (p.oid is null or not p.prosecdef
+       or p.proconfig is distinct from array['search_path=""']
+       or has_function_privilege('anon',p.oid,'execute')
+       or has_function_privilege('authenticated',p.oid,'execute') <> d.app_access)
+  )
+  and (t.step <> '012' or exists (
+    select from pg_policy where polrelid = to_regclass('public.ideas')
+      and polname = 'ideas: direkte Abfrage nur eigene' and not polpermissive and polcmd = 'r'
+  ))
+  and c.relkind = 'r' and c.relrowsecurity
   and (select count(*) from pg_policy where polrelid = c.oid) = t.policies
   and not has_any_column_privilege('anon', c.oid, 'select,insert,update')
   and not has_table_privilege('anon', c.oid, 'delete,truncate')

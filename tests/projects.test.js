@@ -112,9 +112,9 @@ test('Migration 013: kein direkter Zugriff, alle Funktionen sicher', () => {
   assert.equal(functions.length, 8);
   assert.equal((sql.match(/security definer\nset search_path = ''/g) ?? []).length, 8);
   // Außenstehende bekommen im Team keine Zeilen
-  assert.match(sql, /if v_author <> uid and not v_is_member then\n\s+return;/);
+  assert.match(sql, /if not public\.dc_verified_account\(uid\) or \(v_author <> uid and not v_is_member\) then\n\s+return;/);
   // Öffentliche Mitgliedschaften nur mit Freigabe aus 012
-  assert.match(sql, /s\.show_projects and \(s\.is_public or m\.user_id = uid\)/);
+  assert.match(sql, /s\.show_projects and \(m\.user_id = uid or \(s\.is_public\s+and public\.dc_verified_account\(m\.user_id\) and public\.dc_verified_account\(uid\)\)\)/);
   // Nur veröffentlichte Ideen können angefragt werden (Erlaubnisliste wie 004 v3)
   assert.match(sql, /if v_status not in \('collecting', 'review', 'planned'\) then/);
 });
