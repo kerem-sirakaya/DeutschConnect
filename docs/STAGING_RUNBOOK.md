@@ -140,9 +140,34 @@ Fünf JS-API-Module nutzten die Staging-RPCs über einen SQL-Adapter mit simulie
 Anmeldeinformationen für die Testrollen. Der Supabase-Client erhielt über PostgREST
 für fünf anonyme Leseversuche jeweils wie erwartet HTTP 401 und SQLSTATE 42501.
 570 Node-Tests und 17 Browser-Tests mit simulierten API-Antworten bestanden. Der lokale
-Preview-Build enthielt nur das Staging-Ziel und deaktivierte Registrierung. Nach einem
-separat freigegebenen Push die ausgelieferte Preview und den vollständigen Anmeldeweg
-mit autorisierten fiktiven Konten prüfen.
+Preview-Build enthielt nur das Staging-Ziel und deaktivierte Registrierung.
+
+### Authentifizierter Preview-Test vom 30.12.2026
+
+Vercel meldete für `056a1e5` auf `fix/staging-isolation` einen erfolgreichen Build.
+[GitHub Actions](https://github.com/kerem-sirakaya/DeutschConnect/actions/runs/52785663292)
+war auf Ubuntu und Windows erfolgreich.
+Die [geschützte Preview](https://connected-bsiriy3go-kerem-sirakaya.vercel.app/)
+enthielt im geprüften JavaScript den Staging-Host, den passenden Publishable Key und
+das Staging-Kennzeichen. Der Produktionshost fehlte. Kein Registrierungslink beim Login.
+Die Browserkontexte der Testkonten durften nur Preview und Staging aufrufen.
+
+- Chrome bei 390 × 844 Pixeln, zwei getrennte Sitzungen mit echten Supabase-Logins.
+  Mobile Navigation von Entdecken zur Nachhilfe und direkte Seitenaufrufe bestanden.
+- Profil zunächst privat, nach Freigabe über die Personensuche auffindbar, Schule
+  verborgen, nach Widerruf nicht mehr sichtbar. Geschlossene Nachhilfeangebote waren
+  für das andere Konto nicht mehr abrufbar. Merken funktionierte.
+- Beitrittsanfrage im Browser, Annahme über PostgREST und Teamzugriff nach Rücknahme
+  der Veröffentlichung geprüft. Eventdetail im Browser, Anmeldung, Abmeldung und
+  Schutz der Anmeldung vor dem zweiten Konto über PostgREST geprüft.
+- Die Ranglistenfreigabe wurde in einem separaten Nachtest mit einem weiteren Testkonto
+  ein- und ausgeschaltet. Auf die RPC-Antwort und Aktualisierung des Schalters warten.
+  Beide Werte wurden per PostgREST und nach Neuladen bestätigt. Kein Spieltest.
+- Die Auth-Admin-API legte ausschließlich temporäre Testkonten mit Profilmetadaten an.
+  Das Testevent und alle drei Konten wurden entfernt. Die Abwesenheit des Events und
+  der Profile wurde kontrolliert. Für die abhängigen Daten gelten die Löschkaskaden.
+  Der Test verwendete zusätzlich direkte API-Aufrufe und deckt keine komplette
+  Bedienung aller Formulare oder eine Produktionsfreigabe ab.
 
 ### Referenz für eine neue Testumgebung ohne 011 bis 017
 
