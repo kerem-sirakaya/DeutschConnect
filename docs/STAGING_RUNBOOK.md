@@ -198,8 +198,31 @@ dieser Probe setzt eine verifizierte Wiederherstellung voraus.
 Stand der lokalen Codeprüfung am 30.12.2026: 570 Node-Tests und 17 Playwright-Tests bestanden.
 Die Browser-Tests verwenden ausschließlich simulierte API-Antworten. Die Build-Prüfung mit
 fiktiven Schlüsseln betrifft die lokalen Artefakte. Keine Aussage zu einem aktuellen Deployment
-oder einer tatsächlichen Datenbankanmeldung. Die 35 Prüfungen und die lokalen SQL-Verhaltenstests
-sind noch offen.
+oder einer tatsächlichen Datenbankanmeldung durch den Browser.
+
+**Lokaler Restore am 30.12.2026 bestanden.** Die Quelle war Staging auf PostgreSQL 17.11
+über TLS im Nur-Lese-Modus. Die portable age-Schlüsselkopie entschlüsselte die Testdatei.
+Archiv, Rollen ohne Rollenpasswörter und Inventar wurden verschlüsselt, wieder entschlüsselt
+und per SHA-256 geprüft. Vor und nach dem Export stimmten die geprüften Quellwerte überein.
+
+- Isoliertes PostgreSQL 17.12 ohne Netzwerk, nur Unix-Socket. Die 57 Vergleiche für
+  `auth`, `public` und `storage` bestanden. Für den Hashvergleich wurden die ursprünglichen
+  Positionslücken gelöschter Spalten in `auth.oauth_clients` und `auth.saml_relay_states`
+  sowie der interne WAL-Zähler der Refresh-Token-Sequenz berücksichtigt. Sequenzwert und
+  Aufrufstatus wurden unverändert geprüft. Diese Anpassungen gelten nur für diesen Snapshot.
+- Die lokale Probe verwendet eingeschränkte Rollen ohne Login. Sie belegt keine vollständige
+  Wiederherstellung der verwalteten Supabase-Dienste, Jobs, externen Dateien oder Logins.
+- Nur lokal liefen 011 → 012 → 013 → 017 mit 0 → 11 → 17 → 26 → 35 bestandenen
+  Katalogprüfungen. SQL-Verhaltenstests einschließlich Profilprivatsphäre, paralleler
+  Mitgliedsanfragen und 26 Ranglistenprüfungen bestanden. Der Testcontainer wurde entfernt.
+- Die JS-Module für Ideen, Nachhilfe, Profile, Projekte und Ranglisten nutzten echte
+  PostgreSQL-Funktionen mit fiktiven Konten über einen lokalen SQL-Adapter. Der vollständige
+  Weg über Browser, Supabase Auth und PostgREST bleibt ungeprüft.
+
+**Remote bleibt gesperrt.** Eine zweite verifizierte Archivkopie auf unabhängigem Speicher
+und die getrennte Offline-Aufbewahrung der geprüften Recovery-Datei stehen aus. Vor der
+Freigabe den Quellstand erneut vergleichen und bei Änderungen die Sicherung aktualisieren.
+Die vier Dateien sind auf Staging weiterhin ausstehend.
 
 **Chat bleibt gesperrt.** 014 und 020 gehören nicht zu diesem Lauf. Die lokale Fassung von 014
 benötigt den neuen Verifizierungshelfer aus 012. Sie beschränkt Realtime auf Signal- und Filter-IDs,
