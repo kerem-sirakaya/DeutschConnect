@@ -117,3 +117,132 @@ dialog:not([open])::backdrop { opacity: 0; }
     scale: none;
   }
 }
+
+.settings-page { gap: 12px; }
+.settings-page .card {
+  border-width: 1px;
+  box-shadow: 0 3px 9px #13274408;
+}
+.settings-block h2, .sharing-link, .palette-heading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.settings-block h2 svg, .sharing-link svg { color: var(--color-primary-text); }
+.sharing-link {
+  min-height: 56px;
+  font-weight: 650;
+  color: var(--color-text);
+  text-decoration: none;
+}
+.sharing-link:hover { border-color: var(--color-primary); }
+.sharing-link span { flex: 1; }
+.palette-heading { justify-content: space-between; margin-block: -8px; }
+.palette-heading .icon-button { min-width: 44px; height: 44px; }
+.palette-heading .icon-button:disabled { opacity: .45; }
+.language-options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 4px;
+  background: var(--color-surface-2);
+  border-radius: 16px;
+}
+.language-options::before {
+  background: var(--color-surface);
+  box-shadow: 0 2px 6px #13274416, inset 0 0 0 1px var(--color-primary-border);
+}
+.language-option, .swatches label {
+  position: relative;
+  min-height: 44px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.language-option {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+.language-option:has(:checked) { color: var(--color-primary-text); }
+.language-option:has(:focus-visible), .swatches input:focus-visible + span {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+  border-radius: 12px;
+}
+.swatches {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  border: none;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.swatches input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+.swatches .accent-option__swatch {
+  width: 32px;
+  height: 32px;
+  pointer-events: none;
+  transition: box-shadow var(--motion-quick), scale var(--motion-quick);
+}
+.swatches input:checked + span {
+  box-shadow: 0 0 0 3px var(--color-surface), 0 0 0 5px var(--color-primary-text);
+  background: var(--color-primary-strong);
+}
+.swatches input:focus-visible + span { outline-offset: 6px; border-radius: 50%; }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .swatches label:hover span { scale: 1.08; }
+}
+:is(.sharing-form, .leaderboards) .checkbox {
+  align-items: center;
+  justify-content: space-between;
+  flex-direction: row-reverse;
+  min-height: 52px;
+  border-width: 1px;
+}
+.sharing-form .checkbox .muted { display: block; margin-top: 4px; }
+.sharing-form .checkbox-list { min-width: 0; }
+@media (forced-colors: none) {
+  :is(.sharing-form, .leaderboards) .checkbox input {
+    appearance: none;
+    width: 46px;
+    height: 28px;
+    padding: 3px;
+    border-radius: 99px;
+    background: var(--color-text-subtle);
+    transition: background-color var(--motion-quick);
+    cursor: pointer;
+  }
+  :is(.sharing-form, .leaderboards) .checkbox input::before {
+    content: '';
+    display: block;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: white;
+    box-shadow: 0 1px 3px #0003;
+    transition: transform var(--motion-slide) var(--ease-ui);
+  }
+  :is(.sharing-form, .leaderboards) .checkbox input:checked {
+    background: var(--color-primary-strong);
+  }
+  :is(.sharing-form, .leaderboards) .checkbox input:checked::before { transform: translateX(18px); }
+  :is(.sharing-form, .leaderboards) .checkbox input:disabled { opacity: .6; cursor: default; }
+}
+.person-card { min-height: 68px; }
+.person-card__name { font-weight: 700; overflow-wrap: anywhere; }
+@media (max-width: 599px) {
+  .settings-page .settings-block { padding: 14px; }
+  .settings-page .page-header { gap: 0; }
+  :is(input, select, textarea):not([type=checkbox], [type=radio]) { font-size: max(16px, 1rem); }
+  .accent-menu__panel, .profile-menu__panel {
+    max-height: calc(100dvh - var(--topbar-height) - var(--bottom-nav-space) - 24px);
+  }
+}

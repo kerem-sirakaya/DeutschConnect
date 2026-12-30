@@ -144,14 +144,13 @@ test('fest eingetragene Blautöne an Akzent-Stellen ersetzt', () => {
   assert.match(read('src', 'styles', 'chat.css'), /\.chat-message--own \{[\s\S]*?border-color: var\(--color-primary-border\);/);
 });
 
-test('Darstellungs-Komponente (nicht mehr eingebunden): echte Radio-Buttons, Vorschau, Zurücksetzen', () => {
+test('Akzentwahl in Einstellungen mit Radio-Buttons und Reset', () => {
   const ui = read('src', 'components', 'AppearanceSettings.jsx');
   assert.match(ui, /type="radio"/);
   assert.match(ui, /<legend/);
   assert.match(ui, /onClick=\{\(\) => choose\(DEFAULT_ACCENT\)\}/);
-  assert.match(ui, /className="accent-preview"/);
-  // Farbwahl unter Mein Bereich → Einstellungen entfernt; Farbwahl nur noch über das Paletten-Symbol
-  assert.doesNotMatch(read('src', 'pages', 'SettingsPage.jsx'), /<AppearanceSettings/);
+  assert.match(ui, /aria-live="polite"/);
+  assert.match(read('src', 'pages', 'SettingsPage.jsx'), /<AppearanceSettings/);
   assert.doesNotMatch(read('src', 'components', 'AccentPicker.jsx'), /settings#appearance/);
 });
 

@@ -65,7 +65,7 @@ function SharingForm({ initial, readOnly, onSave }) {
   };
 
   return (
-    <form className="card stack" onSubmit={submit} aria-busy={busy}>
+    <form className="card stack sharing-form" onSubmit={submit} aria-busy={busy}>
       <label className="checkbox">
         <input type="checkbox" checked={values.isPublic} onChange={set('isPublic')} disabled={readOnly} />
         <span>
