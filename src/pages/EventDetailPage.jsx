@@ -1,3 +1,4 @@
+import { SaveButton } from '../components/Opportunities.jsx';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { useI18n } from '../i18n/LanguageContext.jsx';
@@ -100,7 +101,8 @@ export default function EventDetailPage() {
 
   return (
     <div className="page">
-      <PageHeader title={localize(event.title, language)} backTo="/events" />
+      <PageHeader title={localize(event.title, language)} backTo="/events"
+        actions={<SaveButton kind="event" item={event} />} />
 
       <div className="detail-layout">
         <div className="detail-main">

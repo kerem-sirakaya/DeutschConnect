@@ -14,6 +14,7 @@ const EventDetailPage = lazy(() => import('./pages/EventDetailPage.jsx'));
 const IdeasPage = lazy(() => import('./pages/IdeasPage.jsx'));
 const NewIdeaPage = lazy(() => import('./pages/NewIdeaPage.jsx'));
 const IdeaDetailPage = lazy(() => import('./pages/IdeaDetailPage.jsx'));
+const NotificationsPage = lazy(() => import('./pages/NotificationsPage.jsx'));
 const MePage = lazy(() => import('./pages/MePage.jsx'));
 const InterestsPage = lazy(() => import('./pages/InterestsPage.jsx'));
 const SettingsPage = lazy(() => import('./pages/SettingsPage.jsx'));
@@ -109,6 +110,7 @@ export default function App() {
           <Route path="chat/moderation" element={<ChatModerationPage />} />
 
           <Route path="me" element={<MePage />} />
+          <Route path="me/notifications" element={<NotificationsPage />} />
           <Route path="me/interests" element={<InterestsPage />} />
           <Route path="me/settings" element={<SettingsPage />} />
           <Route path="me/sharing" element={<ProfileSharingPage />} />

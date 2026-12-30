@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { Link } from 'react-router';
 import FeatureContent from '../components/FeatureContent.jsx';
 import { LANGUAGES, useI18n } from '../i18n/LanguageContext.jsx';
@@ -14,13 +13,15 @@ import { TopicTags } from '../components/Badges.jsx';
 import ActivityStats from '../components/profiles/ActivityStats.jsx';
 import ProfileStatusNotice from '../components/profiles/ProfileStatusNotice.jsx';
 import { useMySharing, useMyStats } from '../state/useProfiles.js';
-import { useMyMemberships } from '../state/useProjects.js';
+import { useActivity } from '../state/ActivityContext.jsx';
+import GettingStarted from '../components/GettingStarted.jsx';
+import { SavedOpportunities } from '../components/Opportunities.jsx';
 
 export default function MePage() {
   const { t, language } = useI18n();
   const { user, ideas, events, eventsLoad, ideasLoad } = useAppState();
   const auth = useAuth();
-  const [now] = useState(() => new Date());
+  const { now, memberships, feed, ready } = useActivity();
   const activity = useMyStats();
   const sharing = useMySharing();
   const sharingLabel = sharing.data ? t(sharing.data.isPublic ? 'profiles.statePublic' : 'profiles.statePrivate') : '–';
@@ -28,7 +29,6 @@ export default function MePage() {
   const myEvents = getMyEvents(user, events, now);
   const myIdeas = getMyIdeas(user, ideas);
   // Projekte: echte Mitwirkungen aus Migration 013
-  const memberships = useMyMemberships();
   const realMemberships = memberships.data ?? [];
   const languageLabel = LANGUAGES.find((l) => l.code === language).label;
 
@@ -76,6 +76,10 @@ export default function MePage() {
           </li>
         ))}
       </ul>
+      <GettingStarted />
+      <Link to="/me/notifications" className="card inbox-summary">
+        {ready ? t('pulse.count', { count: feed.unread }) : t('pulse.title')}
+      </Link>
       <div className="personal-dashboard__agenda">
         <FeatureContent feature="events">
           <Section title={t('home.myNextEvents')} icon="calendar" linkTo="/events?tab=mine" linkLabel={t('common.showAll')}>
@@ -112,6 +116,7 @@ export default function MePage() {
         </div>
       </div>
       <FeatureContent feature="ideas" />
+      <SavedOpportunities />
 
       <Section className="personal-dashboard__activity" title={t('profiles.myActivity')} icon="star">
         <ProfileStatusNotice status={activity.status} errorKey={activity.errorKey} reload={activity.reload} />

@@ -1,3 +1,4 @@
+import { SaveButton } from '../components/Opportunities.jsx';
 import { useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { useI18n } from '../i18n/LanguageContext.jsx';
@@ -51,7 +52,8 @@ export default function IdeaDetailPage() {
 
   return (
     <div className="page">
-      <PageHeader title={localize(idea.title, language)} backTo="/ideas" />
+      <PageHeader title={localize(idea.title, language)} backTo="/ideas"
+        actions={<SaveButton kind="idea" item={idea} />} />
 
       {justCreated && (
         <div className="notice notice--success" role="status">

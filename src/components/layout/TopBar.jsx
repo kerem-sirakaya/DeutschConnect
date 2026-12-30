@@ -1,3 +1,4 @@
+import { useActivity } from '../../state/ActivityContext.jsx';
 import { Link } from 'react-router';
 import { useI18n } from '../../i18n/LanguageContext.jsx';
 import LanguageSwitcher from '../LanguageSwitcher.jsx';
@@ -11,6 +12,7 @@ import MainNav from './MainNav.jsx';
  * in der Mitte, rechts Sprache und Profilmenü (dort auch Admin-Link und Konto).
  */
 export default function TopBar() {
+  const activity = useActivity();
   const { t } = useI18n();
   // Kennzeichen NUR bei „npm run dev:staging“ (Diagnose). „npm run dev“ und der öffentliche Build zeigen keins.
   const isStaging = import.meta.env.VITE_DC_TARGET === 'staging';
@@ -34,6 +36,13 @@ export default function TopBar() {
               <span className="demo-pill__long">STAGING</span>
               <span className="demo-pill__short" aria-hidden="true">STG</span>
             </span>
+          )}
+          {activity && (
+            <Link to="/me/notifications" className="inbox-link" onClick={activity.refresh}
+              aria-label={activity.ready ? t('pulse.count', { count: activity.feed.unread }) : t('pulse.title')}>
+              <Icon name="bell" size={20} />
+              {activity.ready && activity.feed.unread > 0 && <span>{activity.feed.unread}</span>}
+            </Link>
           )}
           <AccentPicker />
           <LanguageSwitcher />

@@ -1,4 +1,6 @@
-import { useState } from 'react';
+import UpdatesList from '../components/UpdatesList.jsx';
+import { Recommendations } from '../components/Opportunities.jsx';
+import GettingStarted from '../components/GettingStarted.jsx';
 import { Link } from 'react-router';
 import FeatureContent from '../components/FeatureContent.jsx';
 import { useI18n } from '../i18n/LanguageContext.jsx';
@@ -6,27 +8,22 @@ import { localize } from '../i18n/localize.js';
 import { useAppState } from '../state/AppStateContext.jsx';
 import { usePageTitle } from '../hooks/usePageTitle.js';
 import {
-  filterEvents,
-  getEventRecommendations,
   getEventRole,
   getMyEvents,
   getMyIdeas,
   getUpdates,
 } from '../lib/selectors.js';
-import { describeMatch } from '../lib/reasons.js';
 import Section from '../components/Section.jsx';
 import EventCard from '../components/EventCard.jsx';
 import { formatDateLong } from '../lib/format.js';
 import Avatar from '../components/Avatar.jsx';
 import QuickActions from '../components/QuickActions.jsx';
-import UpdatesList from '../components/UpdatesList.jsx';
 import EmptyState from '../components/EmptyState.jsx';
 import Icon from '../components/Icon.jsx';
 import { StatusBadge } from '../components/Badges.jsx';
 import TutoringStatusNotice from '../components/tutoring/TutoringStatusNotice.jsx';
-import TutoringCard from '../components/tutoring/TutoringCard.jsx';
 import { useTutoring } from '../state/TutoringContext.jsx';
-import { countOpenIncoming, matchTutoring } from '../lib/tutoring.js';
+import { countOpenIncoming } from '../lib/tutoring.js';
 import { greetingMessage } from '../lib/greeting.js';
 import { useNow } from '../hooks/useNow.js';
 import { useAuth } from '../auth/AuthContext.jsx';
@@ -115,20 +112,14 @@ function GuestHome() {
 function MemberHome() {
   const { t, language } = useI18n();
   const { user, ideas, events } = useAppState();
-  const [now] = useState(() => new Date());
+  const now = useNow();
   usePageTitle(t('nav.home'));
 
   const myEvents = getMyEvents(user, events, now).upcoming;
-  const recommendations = getEventRecommendations(user, events, now);
-  const suggestions = recommendations.length
-    ? recommendations.slice(0, 3)
-    : filterEvents(events, {}, now)
-        .filter(event => !getEventRole(user, event) && event.status !== 'cancelled')
-        .slice(0, 3).map(event => ({ event }));
-  const updates = getUpdates(user, { events, ideas }, now);
+  const updates = getUpdates(user, { events, ideas }, now).filter(update => update.type !== 'reminder');
   const myIdeas = getMyIdeas(user, ideas).authored;
   const tutoring = useTutoring();
-  const tutoringSuggestions = matchTutoring(tutoring.entries, language);
+  const activeTutoring = tutoring.entries.filter(e => !e.isOwn && !e.ownOnly && !e.myRequestStatus && e.status === 'active');
   const openTutoringRequests = countOpenIncoming(tutoring.requests);
 
   return (
@@ -145,11 +136,13 @@ function MemberHome() {
 
       <QuickActions />
 
+      <GettingStarted home />
       {updates.length > 0 && (
         <Section title={t('home.updates')} icon="bell">
           <UpdatesList updates={updates.slice(0, 3)} />
         </Section>
       )}
+      <Recommendations compact />
 
       <div className="home__grid">
         <FeatureContent feature="events">
@@ -162,25 +155,14 @@ function MemberHome() {
               </div>
             </Section>
           )}
-          {suggestions.length > 0 && (
-            <Section title={t(recommendations.length ? 'home.forYou' : 'discover.upcoming')} icon={recommendations.length ? 'sparkles' : 'calendar'}
-              linkTo={recommendations.length ? '/events?tab=foryou' : '/events?tab=all'} linkLabel={t('common.showAll')}>
-              <div className="card-list">
-                {suggestions.map(rec => (
-                  <EventCard key={rec.event.id} event={rec.event} ownSchoolId={user.schoolId}
-                    reason={recommendations.length ? describeMatch(rec, t) : undefined} />
-                ))}
-              </div>
-            </Section>
-          )}
-          {!suggestions.length && !myEvents.length && (
+          {!myEvents.length && (
             <EmptyState icon="calendar" title={t('home.noEventsTitle')}
               action={<Link className="text-link" to="/events?tab=all">{t('quick.discover')}</Link>} />
           )}
         </FeatureContent>
 
         <Section
-          title={t(tutoringSuggestions.type === 'matches' ? 'home.tutoringMatches' : 'home.tutoringDiscover')}
+          title={t('home.tutoringDiscover')}
           icon="school"
           linkTo={openTutoringRequests > 0 ? '/tutoring?tab=contacts' : '/tutoring'}
           linkLabel={
@@ -189,12 +171,8 @@ function MemberHome() {
         >
           {tutoring.status !== 'ready' ? (
             <TutoringStatusNotice />
-          ) : tutoringSuggestions.entries.length > 0 ? (
-            <div className="card-list">
-              {tutoringSuggestions.entries.slice(0, 2).map((entry) => (
-                <TutoringCard key={entry.id} entry={entry} />
-              ))}
-            </div>
+          ) : activeTutoring.length > 0 ? (
+            <Link className="text-link" to="/tutoring">{t('nav.tutoring')} · {activeTutoring.length}</Link>
           ) : (
             <EmptyState
               icon="lightbulb"

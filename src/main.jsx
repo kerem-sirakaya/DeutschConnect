@@ -1,3 +1,4 @@
+import { ActivityProvider } from './state/ActivityContext.jsx';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router';
@@ -20,6 +21,7 @@ import './styles/interactions.css';
 import './styles/pickers.css';
 import './styles/highlights.css';
 import './styles/dashboard.css';
+import './styles/activity.css';
 import { accentFromStorageEvent, applyAccent } from './lib/theme.js';
 
 // Akzentfarbe: Anfangswert setzt index.html vor dem ersten Zeichnen. Hier nur: Änderung in einem
@@ -38,7 +40,7 @@ createRoot(document.getElementById('root')).render(
             <AppStateProvider>
               <AdminStatusProvider>
                 <TutoringProvider>
-                  <App />
+                  <ActivityProvider><App /></ActivityProvider>
                 </TutoringProvider>
               </AdminStatusProvider>
             </AppStateProvider>

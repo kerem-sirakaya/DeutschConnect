@@ -1,3 +1,4 @@
+import { Recommendations } from '../components/Opportunities.jsx';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import FeatureContent from '../components/FeatureContent.jsx';
@@ -68,6 +69,7 @@ export default function DiscoverPage() {
           ))}
         </nav>
       )}
+      {!searching && <Recommendations />}
       <div className="discovery-results">
         <FeatureContent feature="events">
           {eventResults.length > 0 && (
