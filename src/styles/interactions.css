@@ -263,3 +263,16 @@ dialog:not([open])::backdrop { opacity: 0; }
   .arcade-game .arcade-actions > .btn { padding-inline: 10px; }
   .arcade-field { scroll-margin-block: var(--bottom-nav-space); }
 }
+
+/* Grow the visible control without moving adjacent navigation items. */
+@media (prefers-reduced-motion: no-preference) {
+  .profile-menu__button, :is(.main-nav__link, .profile-menu__link)[href="/me"] {
+    transition: scale var(--motion-quick) var(--ease-ui), background-color var(--motion-quick);
+  }
+  @media (hover: hover) {
+    .profile-menu__button:hover { scale: 1.12; }
+    :is(.main-nav__link, .profile-menu__link)[href="/me"]:hover { scale: 1.06; }
+  }
+  .profile-menu .profile-menu__button:not(:disabled):active { scale: 1.12; }
+  :is(.main-nav__link, .profile-menu__link)[href="/me"]:active { scale: 1.06; }
+}

@@ -131,3 +131,29 @@ test('Category cards and FAQ fit mobile and desktop', async ({ page }) => {
     }
   }
 });
+
+test('One selection circle slides before each picker closes, profile grows on hover', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/help');
+  for (const name of ['lang-switch', 'accent-menu']) {
+    const picker = page.locator('.' + name);
+    const trigger = picker.locator('.morph-picker__trigger');
+    await trigger.click();
+    const list = picker.getByRole('listbox');
+    await list.evaluate(el => {
+      el.addEventListener('transitionend', event => {
+        if (event.pseudoElement === '::before' && event.propertyName === 'transform') {
+          el.dataset.arrived = el.getAttribute('aria-hidden') === 'false' ? 'open' : 'closed';
+        }
+      });
+    });
+    await list.getByRole('option').nth(1).click();
+    await expect(picker.locator('.morph-picker__options')).toHaveAttribute('data-arrived', 'open');
+    await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  }
+  const profile = page.locator('.profile-menu__button');
+  await profile.hover();
+  await expect(profile).toHaveCSS('scale', '1.12');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(profile).toHaveCSS('scale', 'none');
+});

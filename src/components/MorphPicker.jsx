@@ -3,6 +3,7 @@ import { useId, useLayoutEffect, useRef, useState } from 'react';
 // The trigger stays in normal flow. Only its shell grows, so nearby controls never move.
 export default function MorphPicker({ name, label, value, options, onSelect, children }) {
   const [open, setOpen] = useState(false);
+  const [pending, setPending] = useState(null);
   const root = useRef(null);
   const trigger = useRef(null);
   const list = useRef(null);
@@ -12,6 +13,26 @@ export default function MorphPicker({ name, label, value, options, onSelect, chi
     setOpen(false);
     trigger.current.focus({ preventScroll: true });
   }
+
+  function select(id) {
+    onSelect(id);
+    if (value === id || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      close();
+    } else {
+      setPending(id);
+    }
+  }
+
+  // Let the moving circle arrive before collapsing. Cancel on dismissal or another choice.
+  useLayoutEffect(() => {
+    if (!open) {
+      setPending(null);
+      return;
+    }
+    if (!pending) return;
+    const timer = window.setTimeout(close, 460);
+    return () => window.clearTimeout(timer);
+  }, [open, pending]);
 
   useLayoutEffect(() => {
     if (!open) return;
@@ -78,12 +99,13 @@ export default function MorphPicker({ name, label, value, options, onSelect, chi
           {children}
         </button>
         <div ref={list} id={id} className={`morph-picker__options ${name}__panel`}
+          style={{ '--choice-index': options.findIndex(option => option.id === (pending ?? value)) }}
           role="listbox" aria-label={label} inert={!open} aria-hidden={!open}>
           {options.map(option => (
             <button type="button" role="option" key={option.id} tabIndex={-1}
               className={`morph-picker__choice ${name}__option`}
               aria-selected={value === option.id} aria-label={option.label} lang={option.lang}
-              onClick={() => { onSelect(option.id); close(); }}>
+              onClick={() => select(option.id)}>
               {option.content}
             </button>
           ))}
