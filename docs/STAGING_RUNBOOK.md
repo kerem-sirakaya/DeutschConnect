@@ -108,9 +108,9 @@ von 008 und deckt spätere Module nicht ab. Es eignet sich hier nicht zur Gesamt
 | Migration | Status und Abhängigkeiten |
 |---|---|
 | 011 Nachhilfe | Ausstehend. Kontaktfilterrechte und Sichtbarkeit geschlossener Einträge prüfen |
-| 012 Profilfreigaben | Ausstehend. Nachhilfe-Statistik nutzt 011 optional |
+| 012 Profilfreigaben | Ausstehend. Nach 004 und 006, ersetzt die Schulprüfung aus 011. Neue Ideen-RPC und Leserecht der Eigentümerrolle auf Auth erforderlich |
 | 013 Projektmitglieder | Ausstehend. Benötigt 012 |
-| 017 Bestenlisten | Ausstehend. Benötigt 012 |
+| 017 Bestenlisten | Ausstehend. Benötigt dc_verified_account aus 012 |
 | 014 Chat | Ausstehend und gesperrt. Benötigt 005, 011–013 sowie Prüfung von Leserechten, Moderation und Realtime |
 | 020 Lesestatus | Ausstehend und gesperrt. Benötigt 014 und eine zuverlässige Snapshot-Selbstprüfung |
 | 018 und 019 | **Ausgeschlossen.** Automatische Event-Löschung und Zeitplan dafür. 019 würde den Archivierungsjob ersetzen |
@@ -152,10 +152,62 @@ Auskunft über die Herkunft der vorhandenen Konten oder die Wiederherstellbarkei
    keine geprüften Rückbauskripte. Nach einem Commit zuerst Tests stoppen und den Stand dokumentieren.
    Wiederherstellung nur separat freigeben, da sie spätere Änderungen am ganzen Projekt verwerfen kann.
 
-**Datenschutzgrenze:** Die Profil- und Teamfunktionen filtern die Schulangabe. Bei veröffentlichten
-Ideen enthält die bestehende Ideen-API weiterhin `author_id` und `school_id`. Dadurch sind Rückschlüsse
-auf die Schule über ein anderes Modul möglich. Vor Echtdatenbetrieb muss diese Verknüpfung geklärt werden.
-Die vier Dateien ändern die bestehende Ideen-API nicht.
+### Datenschutz und Freigabe des neuen Frontends
+
+Der Stand bis 010 erlaubt bei veröffentlichten Ideen die gemeinsame Abfrage der Konto-ID und
+der Schule. Die Korrektur ist im Repository vorbereitet. Erst nach erfolgter Migration 012 gilt sie
+in der jeweiligen Datenbank. Die neue App benötigt `list_visible_ideas()`. Vor der gemeinsamen
+Umstellung keinen neuen Client veröffentlichen. Ältere Clients sehen nach 012 direkt nur noch
+eigene Ideen. Kein Rückgriff auf ungefilterte Tabellen bei RPC-Fehlern.
+
+- 011 blendet fremde Schulangaben zunächst aus. 012 ersetzt die interne Funktion. Reihenfolge
+  einhalten und 011 danach nicht erneut ausführen. Kontobestätigung bedeutet hier eine bestätigte
+  E-Mail in Supabase Auth, keine Prüfung der Schulzugehörigkeit. Anonyme, gelöschte oder gesperrte
+  Konten sind vom Verzeichnis ausgeschlossen.
+- Die Zielschulen einer Idee (`school_ids`) sind fachliche Angaben. Die Schule des Autors
+  (`school_id`) folgt dessen Freigabe. Die ausgeblendete Schule aus `HIDDEN_SCHOOL_IDS`
+  vor einer Änderung auch in 011 und 012 abgleichen. Freitext kann Personen weiterhin identifizieren.
+- 012 nutzt eine zusätzliche restriktive SELECT-Policy. Die bisherige Freigabe aus 004 bleibt als
+  permissive Basis erhalten. Die INSERT-Policy für Unterstützungen prüft veröffentlichte fremde
+  Ideen über `dc_can_support_idea`. Alte Migrationsdateien 004 und 006 nicht erneut anwenden.
+- Die Werte 0 → 11 → 17 → 26 → 35 bezeichnen die Anzahl bestandener Katalogprüfungen.
+  Die neuen Helfer werden in den Tabellenprüfungen kontrolliert. Vor dem Start zusätzlich alle
+  geplanten Namen auf Kollisionen prüfen. Null bestandene Prüfungen schließen Teilinstallationen
+  nicht aus.
+
+### Wiederanlauf und Testgrenzen
+
+Am 30.12.2026 sind die verschlüsselte Sicherung und der isolierte lokale Restore vom Eigentümer
+freigegeben. Keine Freigabe für eine Änderung der entfernten Datenbank. Der lokale Ablaufplan
+liegt außerhalb von Git unter `%LOCALAPPDATA%\Connected-Staging-Backup\STAGING-BACKUP.md`.
+Keine implizite CLI-Projektverknüpfung verwenden. Nur den überprüften Staging-Host mit
+Zertifikats- und Hostnamenprüfung nutzen. Vor dem Export eine vom Windows-Profil unabhängige
+Schlüsselkopie mit der Testdatei verifizieren. Den Schlüssel getrennt vom Archiv aufbewahren.
+Vor einer Migration zwei geprüfte verschlüsselte Kopien und einen erfolgreichen Restore nachweisen.
+
+In einer neuen isolierten Datenbank die Abdeckung von Auth, Anwendungsdaten, Rollen, Grants,
+Default-ACLs, Sequenzen, RLS, Funktionen, Triggern und Constraints abgleichen. Jobs deaktiviert
+lassen. Storage-Dateien und projektgebundene Einstellungen gesondert bewerten. Erst nach dem
+Abgleich die vier Dateien einzeln und ausschließlich in der lokalen Kopie testen.
+Fiktive Konten für positive Tests mit bestätigter Test-E-Mail und `is_anonymous=false` anlegen.
+Die zusätzliche Probe `supabase/tests/local_profile_privacy.sql` setzt einen lokalen Unix-Socket,
+deaktivierte TCP-Listener und in derselben Sitzung `SET connected.local_restore = 'verified'`
+voraus. Sie erzeugt eigene fiktive Konten und endet mit Rollback. Die Freigabe zur Ausführung
+dieser Probe setzt eine verifizierte Wiederherstellung voraus.
+
+Stand der lokalen Codeprüfung am 30.12.2026: 570 Node-Tests und 17 Playwright-Tests bestanden.
+Die Browser-Tests verwenden ausschließlich simulierte API-Antworten. Die Build-Prüfung mit
+fiktiven Schlüsseln betrifft die lokalen Artefakte. Keine Aussage zu einem aktuellen Deployment
+oder einer tatsächlichen Datenbankanmeldung. Die 35 Prüfungen und die lokalen SQL-Verhaltenstests
+sind noch offen.
+
+**Chat bleibt gesperrt.** 014 und 020 gehören nicht zu diesem Lauf. Die lokale Fassung von 014
+benötigt den neuen Verifizierungshelfer aus 012. Sie beschränkt Realtime auf Signal- und Filter-IDs,
+entfernt die Personen-ID aus den Primärschlüsseln von Reaktionen und Raummitgliedschaften und
+prüft die Chatfreigabe. Die neuen Schlüssel sind für eine Erstinstallation vorgesehen. Bei bereits
+vorhandenen Chat-Tabellen anhalten und den Upgrade-Pfad gesondert prüfen. 020 vergibt für ältere
+Nachrichtenseiten kein Lese-Token und testet Snapshots mit festen Werten. Die SQL-Laufzeit,
+Realtime-Auslieferung, Moderationsrechte, Blockierungen und getrennten Sitzungen bleiben zu prüfen.
 
 ## 4. Fiktive Testkonten nach separater Freigabe
 
