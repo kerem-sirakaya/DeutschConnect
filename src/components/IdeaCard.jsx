@@ -1,3 +1,4 @@
+import Icon from './Icon.jsx';
 import { Link } from 'react-router';
 import { useI18n } from '../i18n/LanguageContext.jsx';
 import { localize } from '../i18n/localize.js';
@@ -15,8 +16,8 @@ export default function IdeaCard({ idea }) {
   return (
     <article className="idea-card">
       <Link to={`/ideas/${idea.id}`} className="idea-card__link">
-        <h3 className="idea-card__title">{localize(idea.title, language)}</h3>
-        <p className="idea-card__summary">{localize(idea.summary, language)}</p>
+        <h3 className="idea-card__title">{localize(idea.title, language)}<Icon name="chevronRight" size={18} /></h3>
+        {idea.summary && <p className="idea-card__summary">{localize(idea.summary, language)}</p>}
       </Link>
       <div className="idea-card__footer">
         <span className="idea-card__meta">

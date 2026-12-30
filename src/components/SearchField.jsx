@@ -1,8 +1,9 @@
-import { useId } from 'react';
+import { useId, useRef } from 'react';
 import Icon from './Icon.jsx';
 
 export default function SearchField({ label, placeholder, value, onChange, clearLabel }) {
   const id = useId();
+  const input = useRef(null);
   return (
     <div className="search-field">
       <label htmlFor={id} className="visually-hidden">
@@ -11,6 +12,7 @@ export default function SearchField({ label, placeholder, value, onChange, clear
       <Icon name="search" size={18} className="search-field__icon" />
       <input
         id={id}
+        ref={input}
         type="search"
         value={value}
         placeholder={placeholder}
@@ -19,7 +21,7 @@ export default function SearchField({ label, placeholder, value, onChange, clear
         enterKeyHint="search"
       />
       {value && (
-        <button type="button" className="search-field__clear" onClick={() => onChange('')} aria-label={clearLabel}>
+        <button type="button" className="search-field__clear" onClick={() => { onChange(''); input.current?.focus(); }} aria-label={clearLabel}>
           <Icon name="close" size={16} />
         </button>
       )}

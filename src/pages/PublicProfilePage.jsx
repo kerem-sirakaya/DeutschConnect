@@ -51,7 +51,7 @@ export default function PublicProfilePage() {
         </p>
       )}
 
-      <section className="profile-card card" aria-label={t('profiles.profileTitle')}>
+      <section className="profile-card card shared-profile" aria-label={t('profiles.profileTitle')}>
         <Avatar profile={person} size="lg" />
         <div className="profile-card__text">
           <p className="profile-card__name">{person.firstName}</p>
@@ -61,18 +61,19 @@ export default function PublicProfilePage() {
             </p>
           )}
         </div>
+        {person.interests.length > 0 && (
+          <div className="shared-profile__interests">
+            <h2>{t('me.interests')}</h2>
+            <TopicTags topics={person.interests} />
+          </div>
+        )}
       </section>
 
       {/* „Nachricht senden“ → Nachrichtenanfrage (Chat, Migration 014); nicht auf dem eigenen Profil */}
       <ChatRequestPanel person={person} />
 
-      <p className="muted">{t('profiles.onlySharedHere')}</p>
+      <p className="shared-profile__note">{t('profiles.onlySharedHere')}</p>
 
-      {person.interests.length > 0 && (
-        <Section title={t('me.interests')} icon="sparkles">
-          <TopicTags topics={person.interests} />
-        </Section>
-      )}
 
       {person.activity && (
         <Section title={t('profiles.sharedActivity')} icon="star">

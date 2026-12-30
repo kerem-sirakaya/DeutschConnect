@@ -753,6 +753,12 @@
     }
   },
   "discover": {
+    "search": "Etkinlik ve fikir ara",
+    "noResults": "Sonuç bulunamadı. Başka bir sözcük dene.",
+    "upcoming": "Yaklaşan etkinlikler",
+    "newIdeas": "Yeni fikirler",
+    "connect": "Birlikte keşfet",
+    "empty": "Şu anda yaklaşan etkinlik veya yayımlanmış fikir yok.",
     "title": "Keşfet",
     "subtitle": "Etkinlikler ve fikirler tek yerde.",
     "overview": "Genel bakış",

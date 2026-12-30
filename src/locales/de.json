@@ -753,6 +753,12 @@
     }
   },
   "discover": {
+    "search": "Events und Ideen durchsuchen",
+    "noResults": "Keine Treffer. Versuche einen anderen Suchbegriff.",
+    "upcoming": "Nächste Events",
+    "newIdeas": "Neue Ideen",
+    "connect": "Gemeinsam aktiv",
+    "empty": "Aktuell gibt es keine kommenden Events oder veröffentlichten Ideen.",
     "title": "Entdecken",
     "subtitle": "Events und Ideen an einem Ort.",
     "overview": "Übersicht",

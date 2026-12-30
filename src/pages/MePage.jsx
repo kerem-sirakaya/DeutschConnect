@@ -4,7 +4,8 @@ import FeatureContent from '../components/FeatureContent.jsx';
 import { LANGUAGES, useI18n } from '../i18n/LanguageContext.jsx';
 import { useAppState } from '../state/AppStateContext.jsx';
 import { useAuth } from '../auth/AuthContext.jsx';
-import { getMyEvents, getMyIdeas } from '../lib/selectors.js';
+import EventCard from '../components/EventCard.jsx';
+import { getEventRole, getMyEvents, getMyIdeas } from '../lib/selectors.js';
 import PageHeader from '../components/PageHeader.jsx';
 import Avatar from '../components/Avatar.jsx';
 import Section from '../components/Section.jsx';
@@ -42,7 +43,7 @@ export default function MePage() {
   ];
 
   return (
-    <div className="page page--narrow">
+    <div className="page personal-dashboard">
       <PageHeader title={t('me.title')} />
 
       <section className="profile-card card" aria-label={t('me.profile')}>
@@ -75,10 +76,44 @@ export default function MePage() {
           </li>
         ))}
       </ul>
-      <FeatureContent feature="events" />
+      <div className="personal-dashboard__agenda">
+        <FeatureContent feature="events">
+          <Section title={t('home.myNextEvents')} icon="calendar" linkTo="/events?tab=mine" linkLabel={t('common.showAll')}>
+            {myEvents.upcoming.length ? myEvents.upcoming.slice(0, 2).map(event => (
+              <EventCard key={event.id} event={event} role={getEventRole(user, event)} ownSchoolId={user.schoolId} />
+            )) : (
+              <Link to="/events?tab=all" className="text-link">{t('quick.discover')}</Link>
+            )}
+          </Section>
+        </FeatureContent>
+        <div id="projects">
+          <Section title={t('me.myProjects')} icon="folder" linkTo="/ideas?tab=discover" linkLabel={t('nav.discover')}>
+            {memberships.status === 'loading' && <p role="status">{t('projects.loading')}</p>}
+            {memberships.status === 'ready' && realMemberships.length === 0 && (
+              <p className="muted">{t('projects.noMemberships')}</p>
+            )}
+            {memberships.status === 'notInstalled' && <p className="muted">{t('projects.errors.notInstalled')}</p>}
+            {memberships.status === 'error' && <p className="muted">{t(memberships.errorKey)}</p>}
+            {realMemberships.length > 0 && (
+              <ul className="list-group">
+                {realMemberships.map((m) => (
+                  <ListLink
+                    key={m.ideaId}
+                    to={`/ideas/${m.ideaId}`}
+                    icon="folder"
+                    title={m.title}
+                    subtitle={m.memberCount != null ? t('projects.memberCount', { count: m.memberCount }) : undefined}
+                    trailing={<span className={m.myStatus === 'member' ? 'badge badge--success' : 'badge badge--neutral'}>{t(`projects.myStatus.${m.myStatus}`)}</span>}
+                  />
+                ))}
+              </ul>
+            )}
+          </Section>
+        </div>
+      </div>
       <FeatureContent feature="ideas" />
 
-      <Section title={t('profiles.myActivity')} icon="star">
+      <Section className="personal-dashboard__activity" title={t('profiles.myActivity')} icon="star">
         <ProfileStatusNotice status={activity.status} errorKey={activity.errorKey} reload={activity.reload} />
         {activity.data && <ActivityStats stats={activity.data} />}
         {activity.data && <p className="muted small">{t('profiles.statsPrivateHint')}</p>}
@@ -92,31 +127,7 @@ export default function MePage() {
         )}
       </Section>
 
-      <div id="projects">
-        <Section title={t('me.myProjects')} icon="folder">
-          {memberships.status === 'ready' && realMemberships.length === 0 && (
-            <p className="muted">{t('projects.noMemberships')}</p>
-          )}
-          {memberships.status === 'notInstalled' && <p className="muted">{t('projects.errors.notInstalled')}</p>}
-          {memberships.status === 'error' && <p className="muted">{t(memberships.errorKey)}</p>}
-          {realMemberships.length > 0 && (
-            <ul className="list-group">
-              {realMemberships.map((m) => (
-                <ListLink
-                  key={m.ideaId}
-                  to={`/ideas/${m.ideaId}`}
-                  icon="folder"
-                  title={m.title}
-                  subtitle={m.memberCount != null ? t('projects.memberCount', { count: m.memberCount }) : undefined}
-                  trailing={<span className="badge badge--neutral">{t(`projects.myStatus.${m.myStatus}`)}</span>}
-                />
-              ))}
-            </ul>
-          )}
-        </Section>
-      </div>
-
-      <Section title={t('me.settingsSection')} icon="sliders">
+      <Section className="personal-dashboard__links" title={t('me.settingsSection')} icon="sliders">
         <ul className="list-group">
           {auth.isConfigured && (
             <ListLink

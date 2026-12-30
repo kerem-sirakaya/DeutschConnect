@@ -6,6 +6,7 @@ import { localize } from '../i18n/localize.js';
 import { useAppState } from '../state/AppStateContext.jsx';
 import { usePageTitle } from '../hooks/usePageTitle.js';
 import {
+  filterEvents,
   getEventRecommendations,
   getEventRole,
   getMyEvents,
@@ -15,6 +16,8 @@ import {
 import { describeMatch } from '../lib/reasons.js';
 import Section from '../components/Section.jsx';
 import EventCard from '../components/EventCard.jsx';
+import { formatDateLong } from '../lib/format.js';
+import Avatar from '../components/Avatar.jsx';
 import QuickActions from '../components/QuickActions.jsx';
 import UpdatesList from '../components/UpdatesList.jsx';
 import EmptyState from '../components/EmptyState.jsx';
@@ -111,12 +114,17 @@ function GuestHome() {
 
 function MemberHome() {
   const { t, language } = useI18n();
-  const { user, ideas, events, eventsLoad } = useAppState();
+  const { user, ideas, events } = useAppState();
   const [now] = useState(() => new Date());
   usePageTitle(t('nav.home'));
 
   const myEvents = getMyEvents(user, events, now).upcoming;
   const recommendations = getEventRecommendations(user, events, now);
+  const suggestions = recommendations.length
+    ? recommendations.slice(0, 3)
+    : filterEvents(events, {}, now)
+        .filter(event => !getEventRole(user, event) && event.status !== 'cancelled')
+        .slice(0, 3).map(event => ({ event }));
   const updates = getUpdates(user, { events, ideas }, now);
   const myIdeas = getMyIdeas(user, ideas).authored;
   const tutoring = useTutoring();
@@ -124,20 +132,15 @@ function MemberHome() {
   const openTutoringRequests = countOpenIncoming(tutoring.requests);
 
   return (
-    <div className="page home">
-      {/* Begrüßungskarte im Codex-Design (blaue Karte) */}
+    <div className="page home member-home">
       <section className="dashboard-welcome" aria-labelledby="welcome-title">
         <div>
-          <p className="dashboard-welcome__school">
-            {/* Schulname fehlt bei ausgeblendeter Schule → kein loses „·“ */}
-            {[user.school?.name, user.grade ? t('profile.grade', { grade: user.grade }) : ''].filter(Boolean).join(' · ')}
-          </p>
           <DashboardGreeting firstName={user.firstName} />
-          <p>{t('home.dashboardSubtitle')}</p>
+          <p>{[user.school?.name, user.grade ? t('profile.grade', { grade: user.grade }) : ''].filter(Boolean).join(' · ')}</p>
         </div>
-        <span className="dashboard-welcome__icon" aria-hidden="true">
-          <Icon name="network" size={36} />
-        </span>
+        <Link to="/me" aria-label={t('me.title')} className="welcome-avatar">
+          <Avatar profile={user} size="lg" />
+        </Link>
       </section>
 
       <QuickActions />
@@ -149,70 +152,36 @@ function MemberHome() {
       )}
 
       <div className="home__grid">
-        <Section
-          title={t('home.myNextEvents')}
-          icon="calendar"
-          linkTo="/events?tab=mine"
-          linkLabel={myEvents.length > 3 ? `${t('common.showAll')} (${myEvents.length})` : t('common.showAll')}
-        >
-          <FeatureContent feature="events">
-            {myEvents.length > 0 ? (
+        <FeatureContent feature="events">
+          {myEvents.length > 0 && (
+            <Section title={t('home.myNextEvents')} icon="calendar" linkTo="/events?tab=mine" linkLabel={t('common.showAll')}>
               <div className="card-list">
-                {myEvents.slice(0, 3).map((event) => (
+                {myEvents.slice(0, 3).map(event => (
                   <EventCard key={event.id} event={event} role={getEventRole(user, event)} ownSchoolId={user.schoolId} />
                 ))}
               </div>
-            ) : (
-              <EmptyState
-                icon="calendar"
-                title={t('home.noEventsTitle')}
-                text={t('home.noEventsText')}
-                action={
-                  <Link to="/events?tab=all" className="btn btn--secondary btn--sm">
-                    {t('quick.discover')}
-                  </Link>
-                }
-              />
-            )}
-          </FeatureContent>
-        </Section>
-
-        {eventsLoad.status === 'ready' && (
-          <Section
-            title={t('home.forYou')}
-            icon="sparkles"
-            linkTo="/events?tab=foryou"
-            linkLabel={recommendations.length > 3 ? `${t('common.showAll')} (${recommendations.length})` : t('common.showAll')}
-          >
-            {recommendations.length > 0 ? (
+            </Section>
+          )}
+          {suggestions.length > 0 && (
+            <Section title={t(recommendations.length ? 'home.forYou' : 'discover.upcoming')} icon={recommendations.length ? 'sparkles' : 'calendar'}
+              linkTo={recommendations.length ? '/events?tab=foryou' : '/events?tab=all'} linkLabel={t('common.showAll')}>
               <div className="card-list">
-                {recommendations.slice(0, 3).map((rec) => (
-                  <EventCard
-                    key={rec.event.id}
-                    event={rec.event}
-                    reason={describeMatch(rec, t)}
-                    ownSchoolId={user.schoolId}
-                  />
+                {suggestions.map(rec => (
+                  <EventCard key={rec.event.id} event={rec.event} ownSchoolId={user.schoolId}
+                    reason={recommendations.length ? describeMatch(rec, t) : undefined} />
                 ))}
               </div>
-            ) : (
-              <EmptyState
-                icon="sparkles"
-                title={t('home.noRecsTitle')}
-                text={t('home.noRecsText')}
-                action={
-                  <Link to="/me/interests" className="btn btn--secondary btn--sm">
-                    {t('recommend.editInterests')}
-                  </Link>
-                }
-              />
-            )}
-          </Section>
-        )}
+            </Section>
+          )}
+          {!suggestions.length && !myEvents.length && (
+            <EmptyState icon="calendar" title={t('home.noEventsTitle')}
+              action={<Link className="text-link" to="/events?tab=all">{t('quick.discover')}</Link>} />
+          )}
+        </FeatureContent>
 
         <Section
           title={t(tutoringSuggestions.type === 'matches' ? 'home.tutoringMatches' : 'home.tutoringDiscover')}
-          icon="lightbulb"
+          icon="school"
           linkTo={openTutoringRequests > 0 ? '/tutoring?tab=contacts' : '/tutoring'}
           linkLabel={
             openTutoringRequests > 0 ? t('home.tutoringOpenRequests', { count: openTutoringRequests }) : t('common.showAll')
@@ -278,12 +247,13 @@ function MemberHome() {
  * Eigene kleine Komponente: nur sie wird jede Minute neu gezeichnet, nicht das ganze Dashboard.
  */
 function DashboardGreeting({ firstName }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const now = useNow();
   const { key, values } = greetingMessage(firstName, now);
   return (
-    <h1 id="welcome-title" tabIndex={-1}>
-      {t(key, values)}
-    </h1>
+    <>
+      <p className="dashboard-welcome__school">{formatDateLong(now, locale)}</p>
+      <h1 id="welcome-title" tabIndex={-1}>{t(key, values)}</h1>
+    </>
   );
 }

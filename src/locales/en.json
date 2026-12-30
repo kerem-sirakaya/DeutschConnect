@@ -753,6 +753,12 @@
     }
   },
   "discover": {
+    "search": "Search events and ideas",
+    "noResults": "No matches. Try another search term.",
+    "upcoming": "Upcoming events",
+    "newIdeas": "New ideas",
+    "connect": "Get involved",
+    "empty": "No upcoming events or published ideas yet.",
     "title": "Discover",
     "subtitle": "Events and ideas in one place.",
     "overview": "Overview",

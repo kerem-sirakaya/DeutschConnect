@@ -6,7 +6,7 @@ const ACTIONS = [
   { to: '/discover', icon: 'search', key: 'quick.discover' },
   { to: '/events?tab=mine', icon: 'calendar', key: 'quick.myEvents' },
   { to: '/ideas/new', icon: 'plus', key: 'quick.newIdea', primary: true },
-  { to: '/tutoring', icon: 'lightbulb', key: 'quick.tutoring' },
+  { to: '/tutoring', icon: 'school', key: 'quick.tutoring' },
 ];
 
 export default function QuickActions() {

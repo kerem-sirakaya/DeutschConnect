@@ -31,7 +31,7 @@ export default function EventCard({ event, role, reason, ownSchoolId }) {
         {/* Ursprüngliches Datum bleibt sichtbar – auch bei Absage */}
         <span className="event-card__meta">
           <span className="visually-hidden">{formatDateLong(start, locale)}, </span>
-          {formatWeekdayTime(start, locale)} · {place}
+          {formatWeekdayTime(start, locale)}{place && ` · ${place}`}
         </span>
         <span className="event-card__tags">
           <SchoolTags schoolIds={event.schoolIds} highlightId={ownSchoolId} />
