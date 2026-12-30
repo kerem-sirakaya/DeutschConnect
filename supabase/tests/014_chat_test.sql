@@ -517,7 +517,7 @@ begin
   select count(*) into n from public.chat_mod_list_reports('open') x where x.id = rep and x.evidence = 'Du bist ein ***!';
   log := log || case when n = 1 then 'OK   A6 Moderation sieht Meldung mit (zensierter) Beweis-Kopie' else 'FEHL A6' end || E'\n';
   perform public.chat_mod_delete_message(m2, 'Beleidigung');
-  select count(*) into n from public.chat_messages where id = m2 and deleted_at is not null;
+  select count(*) into n from public.chat_room_messages(general) m where m.id = m2 and m.deleted;
   log := log || case when n = 1 then 'OK   A7 Moderation löscht Raum-Nachricht' else 'FEHL A7' end || E'\n';
   reset role;
   -- private, NICHT gemeldete Nachricht (die Vorstellungsnachricht) darf Moderation nicht löschen

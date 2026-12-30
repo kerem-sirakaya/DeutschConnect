@@ -58,7 +58,7 @@ begin
   if to_regprocedure('public.dc_has_contact_data(text)') is null then
     raise exception 'ABBRUCH: Bitte zuerst Migration 011 ausführen (Kontaktdaten-Prüfung).';
   end if;
-  if to_regclass('public.profile_sharing') is null then
+  if to_regclass('public.profile_sharing') is null or to_regprocedure('public.dc_verified_account(uuid)') is null then
     raise exception 'ABBRUCH: Bitte zuerst Migration 012 ausführen (Profil-Freigaben).';
   end if;
   if to_regclass('public.idea_members') is null then
@@ -143,7 +143,8 @@ create table if not exists public.chat_room_members (
   room_id   uuid not null references public.chat_rooms (id) on delete cascade,
   user_id   uuid not null references public.profiles (id) on delete cascade,
   joined_at timestamptz not null default now(),
-  primary key (room_id, user_id)
+  signal_id uuid primary key default gen_random_uuid(),
+  unique (room_id, user_id)
 );
 create index if not exists chat_room_members_user_idx on public.chat_room_members (user_id);
 
@@ -206,7 +207,8 @@ create table if not exists public.chat_reactions (
   user_id    uuid not null references public.profiles (id) on delete cascade,
   emoji      text not null check (emoji in ('👍', '❤️', '😂', '😮', '😢', '👏')),
   created_at timestamptz not null default now(),
-  primary key (message_id, user_id, emoji)
+  signal_id uuid primary key default gen_random_uuid(),
+  unique (message_id, user_id, emoji)
 );
 create index if not exists chat_reactions_user_idx on public.chat_reactions (user_id);
 
@@ -465,7 +467,8 @@ returns boolean language sql stable security definer set search_path = '' as $$
      where r.id = p_room and (
        (r.kind = 'topic' and exists (select 1 from public.chat_room_members m where m.room_id = r.id and m.user_id = p_uid))
        or (r.kind = 'project' and exists (
-             select 1 from public.ideas i where i.id = r.idea_id and (i.author_id = p_uid or exists (
+             select 1 from public.ideas i where i.id = r.idea_id
+               and i.status in ('collecting', 'review', 'planned') and (i.author_id = p_uid or exists (
                select 1 from public.idea_members im where im.idea_id = i.id and im.user_id = p_uid and im.status = 'member'))))
        or (r.kind = 'event' and r.event_id is not null and exists (
              select 1 from public.event_registrations er
@@ -488,14 +491,29 @@ returns boolean language sql stable security definer set search_path = '' as $$
        and not public.chat_is_blocked(c.user_a, c.user_b));
 $$;
 
--- Für die SELECT-Policy (Realtime): darf die angemeldete Person diese Nachricht sehen?
-create or replace function public.chat_message_visible(p_room uuid, p_conversation uuid, p_sender uuid)
+-- Realtime muss die gleiche Freischaltung wie die RPCs beachten.
+create or replace function public.chat_realtime_allowed()
 returns boolean language sql stable security definer set search_path = '' as $$
-  select case
-    when p_room is not null then public.chat_can_read_room(p_room, auth.uid())
-                                 and not public.chat_is_blocked(auth.uid(), p_sender)
-    else public.chat_can_read_conversation(p_conversation, auth.uid())
-  end;
+  select public.dc_verified_account(auth.uid()) and (
+    public.chat_is_staff(auth.uid()) or (
+      exists (select from public.chat_config where id = 1 and enabled)
+      and (exists (select from public.admins) or exists (select from public.chat_moderators))
+    )
+  );
+$$;
+
+-- Für die SELECT-Policy (Realtime): darf die angemeldete Person diese Nachricht sehen?
+-- Nur eine reale Nachricht prüfen. Keine frei kombinierbaren Absender- und Raum-IDs.
+create or replace function public.chat_message_visible(p_message uuid)
+returns boolean language sql stable security definer set search_path = '' as $$
+  select public.chat_realtime_allowed() and exists (
+    select from public.chat_messages m
+     where m.id = p_message and case
+       when m.room_id is not null then public.chat_can_read_room(m.room_id, auth.uid())
+                                      and not public.chat_is_blocked(auth.uid(), m.sender_id)
+       else public.chat_can_read_conversation(m.conversation_id, auth.uid())
+     end
+  );
 $$;
 
 -- Aktive Sperre? (global oder für den Raum) → Ende + Bereich, sonst keine Zeile.
@@ -515,7 +533,7 @@ returns uuid language plpgsql stable security definer set search_path = '' as $$
 declare
   uid uuid := auth.uid();
 begin
-  if uid is null then
+  if uid is null or not public.dc_verified_account(uid) then
     raise exception 'Nicht angemeldet' using errcode = '42501';
   end if;
   return uid;
@@ -948,6 +966,7 @@ begin
   perform public.chat_require_not_banned(uid, null);
   if p_recipient is null or p_recipient = uid
      or not exists (select 1 from public.profiles p where p.id = p_recipient)
+     or not public.dc_verified_account(p_recipient)
      or not coalesce((select s.is_public from public.profile_sharing s where s.user_id = p_recipient), false) then
     raise exception 'Person nicht erreichbar' using errcode = 'DC049';
   end if;
@@ -1782,7 +1801,7 @@ do $$
 declare
   f text;
   user_functions text[] := array[
-    'public.chat_status()', 'public.chat_list_rooms()', 'public.chat_join_room(uuid)', 'public.chat_leave_room(uuid)',
+    'public.chat_realtime_allowed()', 'public.chat_status()', 'public.chat_list_rooms()', 'public.chat_join_room(uuid)', 'public.chat_leave_room(uuid)',
     'public.chat_create_project_room(uuid)', 'public.chat_create_event_room(uuid)', 'public.chat_room_detail(uuid)',
     'public.chat_room_members(uuid)', 'public.chat_room_messages(uuid,timestamptz,integer)',
     'public.chat_send_room_message(uuid,text)', 'public.chat_delete_own_message(uuid)',
@@ -1823,8 +1842,11 @@ begin
   -- Löst Eventgruppen vom Event (018): NUR der Datenbank-Eigentümer (Zeitplan), nicht für App-Nutzer:innen
   revoke execute on function public.chat_detach_event_room(uuid) from public, anon, authenticated;
   -- Für die SELECT-Policy auf chat_messages (Realtime) – liefert nur true/false für die eigene Person.
-  revoke execute on function public.chat_message_visible(uuid, uuid, uuid) from public, anon;
-  grant execute on function public.chat_message_visible(uuid, uuid, uuid) to authenticated;
+  if to_regprocedure('public.chat_message_visible(uuid,uuid,uuid)') is not null then
+    revoke execute on function public.chat_message_visible(uuid, uuid, uuid) from public, anon, authenticated;
+  end if;
+  revoke execute on function public.chat_message_visible(uuid) from public, anon;
+  grant execute on function public.chat_message_visible(uuid) to authenticated;
 end;
 $$;
 
@@ -1832,12 +1854,14 @@ $$;
 -- 7) Realtime: SELECT nur auf erlaubte Zeilen (Supabase prüft diese Policies pro Empfänger:in).
 --    Die App lädt nach jedem Signal über die Funktionen oben neu – der Signal-Inhalt wird nicht angezeigt.
 -- -----------------------------------------------------------------------------
-grant select on public.chat_messages, public.chat_reactions, public.chat_requests, public.chat_conversations,
-                public.chat_room_members to authenticated;
+-- Realtime meldet Änderungen. Inhalte und Personen kommen ausschließlich aus geprüften RPCs.
+grant select (id, room_id, conversation_id) on public.chat_messages to authenticated;
+grant select (signal_id) on public.chat_reactions, public.chat_room_members to authenticated;
+grant select (id) on public.chat_requests, public.chat_conversations to authenticated;
 
 drop policy if exists "chat_messages: sichtbar" on public.chat_messages;
 create policy "chat_messages: sichtbar" on public.chat_messages for select to authenticated
-  using (public.chat_message_visible(room_id, conversation_id, sender_id));
+  using (public.chat_message_visible(id));
 
 drop policy if exists "chat_reactions: sichtbar" on public.chat_reactions;
 create policy "chat_reactions: sichtbar" on public.chat_reactions for select to authenticated
@@ -1845,15 +1869,15 @@ create policy "chat_reactions: sichtbar" on public.chat_reactions for select to 
 
 drop policy if exists "chat_requests: eigene" on public.chat_requests;
 create policy "chat_requests: eigene" on public.chat_requests for select to authenticated
-  using ((select auth.uid()) in (sender_id, recipient_id));
+  using ((select public.chat_realtime_allowed()) and (select auth.uid()) in (sender_id, recipient_id));
 
 drop policy if exists "chat_conversations: eigene" on public.chat_conversations;
 create policy "chat_conversations: eigene" on public.chat_conversations for select to authenticated
-  using ((select auth.uid()) in (user_a, user_b));
+  using ((select public.chat_realtime_allowed()) and (select auth.uid()) in (user_a, user_b));
 
 drop policy if exists "chat_room_members: eigene" on public.chat_room_members;
 create policy "chat_room_members: eigene" on public.chat_room_members for select to authenticated
-  using (user_id = (select auth.uid()));
+  using ((select public.chat_realtime_allowed()) and user_id = (select auth.uid()));
 
 do $$
 declare
@@ -1898,6 +1922,12 @@ begin
       raise exception 'ABBRUCH: authenticated darf % direkt ändern', t;
     end if;
   end loop;
+  if has_column_privilege('authenticated', 'public.chat_messages', 'body', 'select')
+     or has_column_privilege('authenticated', 'public.chat_requests', 'intro', 'select')
+     or has_column_privilege('authenticated', 'public.chat_reactions', 'user_id', 'select')
+     or has_column_privilege('authenticated', 'public.chat_conversations', 'user_a', 'select') then
+    raise exception 'Realtime darf keine Inhalte oder Teilnehmer offenlegen';
+  end if;
   -- Nur die 5 Realtime-Tabellen sind lesbar (über Policies), alle anderen gar nicht
   foreach t in array array['chat_config', 'chat_moderators', 'chat_rooms', 'chat_blocks', 'chat_bans',
     'chat_reports', 'chat_audit_log', 'chat_terms'] loop

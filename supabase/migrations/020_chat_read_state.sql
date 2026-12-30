@@ -236,13 +236,12 @@ create or replace function public.chat_read_log_failure(p_source text, p_user uu
                                                         p_state text, p_error text)
 returns void language plpgsql volatile security definer set search_path = '' as $$
 begin
-  raise warning 'chat_read_state: Startpunkt fehlgeschlagen (% / Person % / Raum %): % %',
-    p_source, p_user, p_room, p_state, p_error;
+  raise warning 'chat_read_state: Startpunkt fehlgeschlagen (% / %)', p_source, p_state;
   begin
     insert into public.chat_read_failures (source, user_id, room_id, sql_state, error)
-    values (p_source, p_user, p_room, p_state, left(p_error, 1000));
+    values (p_source, p_user, p_room, p_state, 'Startpunkt fehlgeschlagen');
   exception when others then
-    raise warning 'chat_read_failures: Protokoll nicht möglich: % %', sqlstate, sqlerrm;
+    raise warning 'chat_read_failures: Protokoll nicht möglich (%)', sqlstate;
   end;
 end;
 $$;
@@ -358,7 +357,8 @@ begin
     raise exception 'Genau einen Raum oder ein Gespräch angeben' using errcode = '22023';
   end if;
 
-  -- eigene abgelaufene / eingelöste Token aufräumen
+  -- Ältere Seiten dürfen keine neueren, ungelesenen Nachrichten quittieren.
+  -- Eigene abgelaufene / eingelöste Token aufräumen.
   delete from public.chat_read_tokens t where t.user_id = uid and (t.used_at is not null or t.expires_at <= now());
 
   if p_room is not null then
@@ -367,20 +367,20 @@ begin
         from public.chat_room_messages(p_room, p_before, p_limit) m
     ), tok as (
       insert into public.chat_read_tokens (user_id, room_id, read_snapshot)
-      select uid, p_room, pg_current_snapshot() from msgs
+      select uid, p_room, pg_current_snapshot() from msgs where p_before is null
       returning id
     )
-    select jsonb_build_object('read_token', tok.id, 'messages', msgs.list) into result from msgs, tok;
+    select jsonb_build_object('read_token', tok.id, 'messages', msgs.list) into result from msgs left join tok on true;
   else
     with msgs as (
       select coalesce(jsonb_agg(to_jsonb(m) order by m.created_at, m.id), '[]'::jsonb) as list
         from public.chat_conversation_messages(p_conversation, p_before, p_limit) m
     ), tok as (
       insert into public.chat_read_tokens (user_id, conversation_id, read_snapshot)
-      select uid, p_conversation, pg_current_snapshot() from msgs
+      select uid, p_conversation, pg_current_snapshot() from msgs where p_before is null
       returning id
     )
-    select jsonb_build_object('read_token', tok.id, 'messages', msgs.list) into result from msgs, tok;
+    select jsonb_build_object('read_token', tok.id, 'messages', msgs.list) into result from msgs left join tok on true;
   end if;
 
   -- höchstens 20 offene Token pro Person (älteste fallen weg)
@@ -402,7 +402,7 @@ declare
   result timestamptz;
 begin
   perform public.chat_require_enabled(uid);
-  select * into tok from public.chat_read_tokens t where t.id = p_token for update;
+  select * into tok from public.chat_read_tokens t where t.id = p_token and t.user_id = uid for update;
   if not found or tok.user_id is distinct from uid then
     raise exception 'Ungültiges Lese-Token' using errcode = 'DC060';  -- fremd und unbekannt sehen gleich aus
   end if;
@@ -604,7 +604,9 @@ begin
   end loop;
 
   -- Laufzeit: Snapshot-Logik
-  if pg_visible_in_snapshot(pg_current_xact_id(), pg_current_snapshot()) then
+  -- Eine laufende eigene Transaktion ist kein stabiler Testwert für einen Snapshot.
+  if pg_visible_in_snapshot('110'::xid8, '100:120:110'::pg_snapshot)
+     or not pg_visible_in_snapshot('110'::xid8, '100:120:'::pg_snapshot) then
     raise exception 'Selbstprüfung 020: pg_visible_in_snapshot verhält sich unerwartet';
   end if;
   if not public.chat_snapshot_covers('100:120:', '100:120:110')        -- später: 110 fertig
