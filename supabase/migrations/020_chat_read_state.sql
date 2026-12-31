@@ -1,7 +1,7 @@
 -- =============================================================================
 -- 020_chat_read_state.sql – Lesestand im Chat: „ungelesen“-Markierung + Vorschau der letzten Nachricht
 -- =============================================================================
--- ENTWURF v3 – noch auf KEINER Umgebung ausgeführt. Nur nach Freigabe, zuerst auf Staging.
+-- Erstinstallation im Staging-Pilot nach 014. Nicht erneut anwenden.
 --
 -- Rein additiv: 014 wird NICHT verändert. Bestehende Tabellen, Funktionen, Policies, Mitgliedschaften,
 -- Eventgruppen und private Gespräche bleiben unverändert. Neu sind:
@@ -23,7 +23,7 @@
 -- HISTORIE: Nachrichten von VOR 020 haben keinen Cursor und gelten nie als ungelesen.
 -- Wer NACH 020 Mitglied wird, bekommt beim Beitritt einen Startpunkt.
 --
--- Voraussetzung: 014 (Chat), 001, 013, PostgreSQL ≥ 13. 018 optional.
+-- Voraussetzung: 014 (Chat), 001, 008, 011, 013, PostgreSQL ≥ 13. 021 für Präferenzsignale.
 -- Eine Transaktion; jeder Fehler → nichts wird übernommen. Mehrfach ausführbar.
 -- Rückbau: supabase/rollback/020_chat_read_state_rollback.sql
 -- =============================================================================
@@ -114,8 +114,8 @@ begin
 
   -- Nachrichten-Lader aus 014: müssen existieren, id + created_at liefern und STABLE sein
   -- (nur dann sehen sie denselben Snapshot wie das Lese-Token in chat_load_messages)
-  for r in select * from (values ('public.chat_room_messages(uuid,timestamptz,integer)'),
-                                 ('public.chat_conversation_messages(uuid,timestamptz,integer)')) v(fn) loop
+  for r in select * from (values ('public.chat_room_messages(uuid,timestamptz,integer,uuid)'),
+                                 ('public.chat_conversation_messages(uuid,timestamptz,integer,uuid)')) v(fn) loop
     if to_regprocedure(r.fn) is null then
       raise exception 'ABBRUCH 020: % fehlt – zuerst 014_chat.sql ausführen', r.fn;
     end if;
@@ -346,7 +346,7 @@ create trigger chat_read_state_project_member
 -- Rechte prüfen die Lader aus 014 (DC042 ohne Zugriff → es entsteht auch kein Token).
 -- Rückgabe: { "read_token": uuid, "messages": [ … Zeilen wie chat_room_messages … ] }
 create or replace function public.chat_load_messages(p_room uuid, p_conversation uuid,
-                                                     p_before timestamptz default null, p_limit integer default 50)
+                                                     p_before timestamptz default null, p_limit integer default 50, p_before_id uuid default null)
 returns jsonb language plpgsql volatile security definer set search_path = '' as $$
 declare
   uid uuid := public.chat_require_user();
@@ -364,7 +364,7 @@ begin
   if p_room is not null then
     with msgs as (
       select coalesce(jsonb_agg(to_jsonb(m) order by m.created_at, m.id), '[]'::jsonb) as list
-        from public.chat_room_messages(p_room, p_before, p_limit) m
+        from public.chat_room_messages(p_room, p_before, p_limit, p_before_id) m
     ), tok as (
       insert into public.chat_read_tokens (user_id, room_id, read_snapshot)
       select uid, p_room, pg_current_snapshot() from msgs where p_before is null
@@ -374,7 +374,7 @@ begin
   else
     with msgs as (
       select coalesce(jsonb_agg(to_jsonb(m) order by m.created_at, m.id), '[]'::jsonb) as list
-        from public.chat_conversation_messages(p_conversation, p_before, p_limit) m
+        from public.chat_conversation_messages(p_conversation, p_before, p_limit, p_before_id) m
     ), tok as (
       insert into public.chat_read_tokens (user_id, conversation_id, read_snapshot)
       select uid, p_conversation, pg_current_snapshot() from msgs where p_before is null
@@ -435,7 +435,7 @@ $$;
 -- Markiert NICHTS als gelesen.
 create or replace function public.chat_inbox_state()
 returns table (room_id uuid, conversation_id uuid, last_message_at timestamptz, last_body text,
-               last_sender_name text, last_is_own boolean, has_unread boolean, last_read_at timestamptz)
+               last_sender_name text, last_is_own boolean, has_unread boolean, last_read_at timestamptz, unread_count bigint)
 language plpgsql stable security definer set search_path = '' as $$
 #variable_conflict use_column
 declare
@@ -444,16 +444,7 @@ begin
   perform public.chat_require_enabled(uid);
   return query
     select r.id, null::uuid, lm.created_at, lm.body, lm.first_name, lm.sender_id = uid,
-           exists (select 1 from public.chat_message_cursor x
-                     join public.chat_messages m2 on m2.id = x.message_id
-                    where x.room_id = r.id
-                      and (rs.read_snapshot is null
-                           or (x.xid >= pg_snapshot_xmin(rs.read_snapshot)
-                               and not pg_visible_in_snapshot(x.xid, rs.read_snapshot)))
-                      and x.read_by is distinct from uid
-                      and m2.deleted_at is null and m2.sender_id <> uid
-                      and not public.chat_is_blocked(uid, m2.sender_id)),
-           rs.last_read_at
+           unread.n > 0, rs.last_read_at, unread.n
       from public.chat_rooms r
       left join lateral (select m.created_at, m.body, m.sender_id, p.first_name
                            from public.chat_messages m
@@ -462,18 +453,19 @@ begin
                             and not public.chat_is_blocked(uid, m.sender_id)
                           order by m.created_at desc, m.id desc limit 1) lm on true
       left join public.chat_read_state rs on rs.user_id = uid and rs.room_id = r.id
-     where public.chat_is_room_member(r.id, uid)
-    union all
-    select null::uuid, c.id, lm.created_at, lm.body, lm.first_name, lm.sender_id = uid,
-           exists (select 1 from public.chat_message_cursor x
+      cross join lateral (select count(*) as n from public.chat_message_cursor x
                      join public.chat_messages m2 on m2.id = x.message_id
-                    where x.conversation_id = c.id
+                    where x.room_id = r.id
                       and (rs.read_snapshot is null
                            or (x.xid >= pg_snapshot_xmin(rs.read_snapshot)
                                and not pg_visible_in_snapshot(x.xid, rs.read_snapshot)))
                       and x.read_by is distinct from uid
-                      and m2.deleted_at is null and m2.sender_id <> uid),
-           rs.last_read_at
+                      and m2.deleted_at is null and m2.sender_id <> uid
+                      and not public.chat_is_blocked(uid, m2.sender_id)) unread
+     where public.chat_is_room_member(r.id, uid)
+    union all
+    select null::uuid, c.id, lm.created_at, lm.body, lm.first_name, lm.sender_id = uid,
+           unread.n > 0, rs.last_read_at, unread.n
       from public.chat_conversations c
       left join lateral (select m.created_at, m.body, m.sender_id, p.first_name
                            from public.chat_messages m
@@ -481,6 +473,14 @@ begin
                           where m.conversation_id = c.id and m.deleted_at is null
                           order by m.created_at desc, m.id desc limit 1) lm on true
       left join public.chat_read_state rs on rs.user_id = uid and rs.conversation_id = c.id
+      cross join lateral (select count(*) as n from public.chat_message_cursor x
+                     join public.chat_messages m2 on m2.id = x.message_id
+                    where x.conversation_id = c.id
+                      and (rs.read_snapshot is null
+                           or (x.xid >= pg_snapshot_xmin(rs.read_snapshot)
+                               and not pg_visible_in_snapshot(x.xid, rs.read_snapshot)))
+                      and x.read_by is distinct from uid
+                      and m2.deleted_at is null and m2.sender_id <> uid) unread
      where uid in (c.user_a, c.user_b) and not public.chat_is_blocked(c.user_a, c.user_b);
 end;
 $$;
@@ -495,10 +495,10 @@ revoke all on function public.chat_track_message() from public, anon, authentica
 revoke all on function public.chat_read_on_room_join() from public, anon, authenticated;
 revoke all on function public.chat_read_on_event_registration() from public, anon, authenticated;
 revoke all on function public.chat_read_on_project_member() from public, anon, authenticated;
-revoke all on function public.chat_load_messages(uuid, uuid, timestamptz, integer) from public, anon;
+revoke all on function public.chat_load_messages(uuid, uuid, timestamptz, integer, uuid) from public, anon;
 revoke all on function public.chat_mark_read(uuid) from public, anon;
 revoke all on function public.chat_inbox_state() from public, anon;
-grant execute on function public.chat_load_messages(uuid, uuid, timestamptz, integer) to authenticated;
+grant execute on function public.chat_load_messages(uuid, uuid, timestamptz, integer, uuid) to authenticated;
 grant execute on function public.chat_mark_read(uuid) to authenticated;
 grant execute on function public.chat_inbox_state() to authenticated;
 
@@ -512,7 +512,7 @@ declare
   r record;
   me oid := (select oid from pg_roles where rolname = current_user);
   user_functions constant text[] := array[
-    'public.chat_load_messages(uuid,uuid,timestamptz,integer)', 'public.chat_mark_read(uuid)',
+    'public.chat_load_messages(uuid,uuid,timestamptz,integer,uuid)', 'public.chat_mark_read(uuid)',
     'public.chat_inbox_state()'];
   internal_functions constant text[] := array[
     'public.chat_snapshot_covers(pg_snapshot,pg_snapshot)', 'public.chat_read_store(uuid,uuid,uuid,pg_snapshot)',
@@ -617,5 +617,110 @@ begin
   end if;
 end;
 $$;
+
+-- Nur kontoeigene Änderungshinweise veröffentlichen. Keine Inhalte, Ziel-IDs oder Lesebestätigungen.
+create table public.dc_live (
+  id uuid primary key default gen_random_uuid(),
+  account uuid not null references public.profiles(id) on delete cascade,
+  kind text not null check (kind in ('thread','inbox','activity','groups')),
+  revision uuid not null default gen_random_uuid(),
+  unique(account,kind)
+);
+alter table public.dc_live enable row level security;
+revoke all on public.dc_live from public,anon,authenticated;
+grant select (id,account,kind,revision) on public.dc_live to authenticated;
+create policy dc_live_own on public.dc_live for select to authenticated
+  using (account = (select auth.uid()) and (kind in ('activity','groups') or (select public.chat_realtime_allowed())));
+
+create function public.dc_signal_change() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare
+  item record;
+  rid uuid;
+  cid uuid;
+  sender uuid;
+  people uuid[] := '{}';
+  category text := 'thread';
+  project uuid;
+  ev uuid;
+begin
+  if tg_op = 'DELETE' then item := old; else item := new; end if;
+  case tg_table_name
+    when 'chat_messages' then
+      rid := item.room_id; cid := item.conversation_id; sender := item.sender_id;
+    when 'chat_reactions' then
+      select room_id,conversation_id,sender_id into rid,cid,sender
+        from public.chat_messages where id = item.message_id;
+    when 'chat_rooms' then
+      rid := item.id; ev := item.event_id; project := item.idea_id;
+    when 'chat_room_members' then
+      rid := item.room_id; people := array[item.user_id];
+    when 'chat_requests' then people := array[item.sender_id,item.recipient_id];
+    when 'chat_conversations' then people := array[item.user_a,item.user_b];
+    when 'chat_blocks' then people := array[item.blocker_id,item.blocked_id];
+    when 'chat_bans' then people := array[item.user_id];
+    when 'chat_read_state' then people := array[item.user_id]; category := 'inbox';
+    when 'idea_members' then
+      project := item.idea_id; people := array[item.user_id]; category := 'groups';
+    when 'ideas' then project := item.id; category := 'groups';
+    when 'event_registrations' then
+      ev := item.event_id; people := array[item.user_id]; category := 'groups';
+    when 'events' then ev := item.id; category := 'groups';
+    when 'dc_preferences' then people := array[item.user_id]; category := 'activity';
+    when 'tutoring_requests' then
+      people := array[item.sender_id,(select owner_id from public.tutoring_entries where id=item.entry_id)];
+      category := 'activity';
+  end case;
+  if cid is not null then
+    select array[user_a,user_b] into people from public.chat_conversations
+      where id=cid and not public.chat_is_blocked(user_a,user_b);
+  elsif rid is not null then
+    -- Kandidaten aus Mitgliedstabellen, danach erneut aktuelle Berechtigung prüfen.
+    people := people || array(
+      select u from (
+        select user_id as u from public.chat_room_members where room_id=rid
+        union select i.author_id from public.chat_rooms r join public.ideas i on i.id=r.idea_id where r.id=rid
+        union select m.user_id from public.chat_rooms r join public.idea_members m on m.idea_id=r.idea_id where r.id=rid
+        union select e.user_id from public.chat_rooms r join public.event_registrations e on e.event_id=r.event_id where r.id=rid
+      ) candidates where public.chat_is_room_member(rid,u) and not public.chat_is_blocked(u,sender)
+    );
+  end if;
+  if project is not null then
+    people := people || array(select author_id from public.ideas where id=project
+      union select user_id from public.idea_members where idea_id=project and status='member');
+  elsif ev is not null then
+    people := people || array(select user_id from public.event_registrations where event_id=ev and status='registered');
+  end if;
+  insert into public.dc_live(account,kind)
+    select p.id,category from public.profiles p where p.id=any(people)
+      and (category in ('activity','groups') or public.chat_enabled_for(p.id) or public.chat_is_staff(p.id))
+      order by p.id
+    on conflict(account,kind) do update set revision=gen_random_uuid();
+  return null;
+end;
+$$;
+revoke all on function public.dc_signal_change() from public,anon,authenticated;
+
+do $$
+declare rel text;
+begin
+  foreach rel in array array['chat_messages','chat_reactions','chat_rooms','chat_room_members','chat_requests',
+    'chat_conversations','chat_blocks','chat_bans','chat_read_state','idea_members','event_registrations',
+    'tutoring_requests','dc_preferences'] loop
+    if to_regclass('public.'||rel) is not null then
+      -- Erst beim Commit schreiben, damit parallele Nachrichten nicht vorzeitig
+      -- dieselbe Signalzeile sperren (020 K1).
+      execute format('create constraint trigger dc_signal after insert or update or delete on public.%I
+        deferrable initially deferred for each row execute function public.dc_signal_change()', rel);
+    end if;
+  end loop;
+  create trigger dc_signal after update of status,title or delete on public.ideas
+    for each row execute function public.dc_signal_change();
+  create trigger dc_signal after update of status,start_at,location,archived_at or delete on public.events
+    for each row execute function public.dc_signal_change();
+  if exists(select from pg_publication where pubname='supabase_realtime') then
+    alter publication supabase_realtime add table public.dc_live;
+  end if;
+end $$;
 
 commit;

@@ -19,7 +19,7 @@ import GroupApprovalNotice from './GroupApprovalNotice.jsx';
 export default function ProjectChatLink({ ideaId, ideaStatus, isOwner }) {
   const { t } = useI18n();
   const navigate = useNavigate();
-  const rooms = useChatRooms();
+  const rooms = useChatRooms({ live: true });
   const action = useChatAction();
   const [notApproved, setNotApproved] = useState(false);
   if (rooms.status !== 'ready') return null;

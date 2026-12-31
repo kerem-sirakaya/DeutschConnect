@@ -42,13 +42,13 @@ begin
   insert into public.admins (user_id, note) values (ad, 'Test 014') on conflict do nothing;
   delete from public.admins where user_id in (a, b, c, mo);
   delete from public.chat_moderators where user_id in (a, b, c, ad);
-  insert into public.chat_moderators (user_id, note) values (mo, 'Test 014') on conflict do nothing;
+  insert into public.chat_moderators (user_id, note) values (ad, 'Chat-Admin'), (mo, 'Test 014') on conflict do nothing;
   delete from public.chat_blocks where blocker_id in (a, b, c, mo, ad) or blocked_id in (a, b, c, mo, ad);
   delete from public.chat_bans where user_id in (a, b, c, mo, ad);
   delete from public.chat_requests where sender_id in (a, b, c) or recipient_id in (a, b, c);
   delete from public.chat_conversations where user_a in (a, b, c) or user_b in (a, b, c);
   delete from public.chat_room_members where user_id in (a, b, c);
-  update public.chat_config set enabled = true, messages_per_minute = 120, request_cooldown_hours = 168,
+  update public.chat_config set enabled = true, pilot_users = array[a,b,c,mo,ad], messages_per_minute = 120, request_cooldown_hours = 168,
                                 requests_per_day = 10 where id = 1;
   insert into public.profile_sharing (user_id, is_public) values (a, true), (b, true), (c, false)
   on conflict (user_id) do update set is_public = excluded.is_public;
@@ -516,6 +516,13 @@ begin
   set local role authenticated;
   select count(*) into n from public.chat_mod_list_reports('open') x where x.id = rep and x.evidence = 'Du bist ein ***!';
   log := log || case when n = 1 then 'OK   A6 Moderation sieht Meldung mit (zensierter) Beweis-Kopie' else 'FEHL A6' end || E'\n';
+  begin
+    perform * from public.chat_room_messages(general);
+    log := log || 'FEHL A6b Nichtmitglied darf mitlesen';
+  exception when sqlstate 'DC042' then
+    log := log || 'OK   A6b Moderation braucht Mitgliedschaft';
+  end;
+  perform public.chat_join_room(general);
   perform public.chat_mod_delete_message(m2, 'Beleidigung');
   select count(*) into n from public.chat_room_messages(general) m where m.id = m2 and m.deleted;
   log := log || case when n = 1 then 'OK   A7 Moderation löscht Raum-Nachricht' else 'FEHL A7' end || E'\n';
@@ -532,7 +539,7 @@ begin
   end;
   select count(*) into n from public.chat_mod_report_context(
     (select r2.id from public.chat_mod_list_reports('open') r2 where r2.message_id = cm), 'Prüfung der Meldung');
-  log := log || case when n >= 1 then 'OK   A9 Zusammenhang einer Meldung abrufbar' else 'FEHL A9' end || E'\n';
+  log := log || case when n = 1 then 'OK   A9 nur gemeldete Nachricht abrufbar' else 'FEHL A9' end || E'\n';
   reset role;
   select count(*) into n from public.chat_audit_log where action = 'view_private_context' and actor_id = mo;
   log := log || case when n = 1 then 'OK   A10 Einblick in privates Gespräch wird protokolliert' else 'FEHL A10' end || E'\n';

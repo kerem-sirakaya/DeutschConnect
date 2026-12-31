@@ -1348,6 +1348,12 @@
     "deleteConfirm": "Bu mesaj silinsin mi?",
     "reportAction": "Bildir",
     "composerLabel": "Mesaj yaz",
+    "older": "Önceki mesajları yükle",
+    "sending": "Gönderiliyor …",
+    "findThread": "Oda ve sohbet ara",
+    "findContact": "Ada göre ara",
+    "openEventGroup": "Etkinlik grubunu aç",
+    "safety": "Saygılı ol, iletişim bilgilerini paylaşma ve uygunsuz mesajları bildir. Özel sohbetlerde kişileri engelleyebilirsin.",
     "composerPlaceholder": "Mesaj yaz …",
     "composerHint": "Telefon numarası, e-posta adresi veya bağlantı yok. Lütfen nazik ol.",
     "send": "Gönder",
@@ -1413,9 +1419,11 @@
       },
       "role": {
         "admin": "Yönetici",
-        "moderator": "Moderasyon"
+        "moderator": "Moderasyon",
+        "reviewer": "Pilot inceleme"
       },
       "roleHint": {
+        "reviewer": "Yalnızca bildirilen pilot içeriklerini inceleyebilir ve vakaları kapatabilirsin. Her erişim kaydedilir.",
         "admin": "Her şeyi yönetebilirsin. Her işlem kaydedilir.",
         "moderator": "Bildirimleri işler, mesaj siler, 7 güne kadar engeller ve odaları arşivlersin. Her işlem kaydedilir."
       },
@@ -1438,9 +1446,9 @@
       "concerns": "ilgili kişi: {name}",
       "note": "Not",
       "resolution": "Sonuç",
-      "viewContext": "Bağlamı gör",
-      "contextRoom": "Bildirilen mesajın odadaki bağlamı görüntülensin mi?",
-      "contextPrivateWarning": "Dikkat: özel sohbet. Bildirilen mesajın çevresindeki en fazla 10 mesajı görürsün. Erişim gerekçesiyle kaydedilir.",
+      "viewContext": "Bildirimi incele",
+      "contextRoom": "Bildirilen mesajı görüntüle?",
+      "contextPrivateWarning": "Yalnızca bildirilen mesaj gösterilir. Erişim ve gerekçesi kaydedilir.",
       "deleteMessage": "Mesajı sil",
       "deleteMessageConfirm": "Bildirilen mesaj silinsin mi?",
       "resolve": "Tamamlandı",

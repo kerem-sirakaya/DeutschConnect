@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useI18n } from '../../i18n/LanguageContext.jsx';
 import { supabase } from '../../lib/supabaseClient.js';
 import { CHAT_EMOJIS } from '../../lib/chat.js';
@@ -13,26 +13,48 @@ import Avatar from '../Avatar.jsx';
  * „Löschen“ für eigene und „Melden“ für fremde Nachrichten.
  * canInteract = false → nur lesen (archiviert, gesperrt).
  */
-export default function MessageList({ messages, canInteract, onChanged, emptyText, onDisplayed }) {
+export default function MessageList({ messages, canInteract, onChanged, emptyText, onDisplayed, history }) {
   const { t, language } = useI18n();
-  const end = useRef(null);
+  const list = useRef(null);
+  const anchor = useRef(null);
+  const follow = useRef(true);
   const count = messages.length;
+  const last = messages.at(-1)?.id;
+  const previous = useRef(null);
 
-  // Bei neuen Nachrichten ans Ende scrollen (nur innerhalb der Liste).
-  useEffect(() => {
-    end.current?.scrollIntoView({ block: 'nearest' });
-  }, [count]);
+  useLayoutEffect(() => {
+    const el = list.current;
+    if (!el) return;
+    if (anchor.current && !history?.busy) {
+      const row = el.querySelector('[data-id="' + anchor.current.id + '"]');
+      if (row) el.scrollTop += row.getBoundingClientRect().top - anchor.current.top;
+      anchor.current = null;
+    } else if (follow.current || (last !== previous.current && messages.at(-1)?.isOwn)) {
+      el.scrollTop = el.scrollHeight;
+    }
+    previous.current = last;
+  }, [last, history?.busy]);
 
-  // Lesestand (020): erst NACHDEM diese Nachrichten im Bildschirm stehen (Effekt läuft nach dem
-  // Zeichnen). onDisplayed ändert sich nur bei einer neuen Ladung – je Ladung höchstens ein Aufruf.
+  function trackPosition() {
+    const el = list.current;
+    follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 28;
+    if (follow.current) onDisplayed?.();
+  }
   useEffect(() => {
-    onDisplayed?.();
+    if (list.current) trackPosition();
+    else onDisplayed?.();
   }, [onDisplayed]);
 
   if (!count) return <p className="muted chat-empty">{emptyText}</p>;
 
   return (
-    <ol className="chat-messages" aria-label={t('chat.messagesLabel')}>
+    <ol ref={list} onScroll={trackPosition} className="chat-messages" aria-label={t('chat.messagesLabel')}>
+      {history?.more && <li><button type="button" className="text-link" disabled={history.busy}
+        onClick={() => {
+          const first = list.current.querySelector('[data-id]');
+          if (first) anchor.current = { id: first.dataset.id, top: first.getBoundingClientRect().top };
+          history.load();
+        }}>{t(history.busy ? 'chat.loading' : 'chat.older')}</button></li>}
       {messages.map((message) => (
         <MessageItem
           key={message.id}
@@ -42,7 +64,6 @@ export default function MessageList({ messages, canInteract, onChanged, emptyTex
           onChanged={onChanged}
         />
       ))}
-      <li ref={end} aria-hidden="true" className="chat-messages__end" />
     </ol>
   );
 }
@@ -67,7 +88,7 @@ function MessageItem({ message, language, canInteract, onChanged }) {
   }
 
   return (
-    <li className={`chat-message-row${message.isOwn ? ' chat-message-row--own' : ''}`}>
+    <li data-id={message.id} className={`chat-message-row${message.isOwn ? ' chat-message-row--own' : ''}`}>
       <Avatar profile={{ firstName: message.senderName, avatarColor: message.senderAvatarColor ?? undefined }} size="sm" />
       <div className={`chat-message${message.isOwn ? ' chat-message--own' : ''}`}>
       <div className="chat-message__meta">

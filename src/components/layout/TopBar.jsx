@@ -1,3 +1,4 @@
+import { useCommunity } from '../../state/CommunityContext.jsx';
 import { useActivity } from '../../state/ActivityContext.jsx';
 import { Link } from 'react-router';
 import { useI18n } from '../../i18n/LanguageContext.jsx';
@@ -13,6 +14,8 @@ import MainNav from './MainNav.jsx';
  */
 export default function TopBar() {
   const activity = useActivity();
+  const { unreadThreads } = useCommunity();
+  const unread = (activity?.feed.unread ?? 0) + unreadThreads;
   const { t } = useI18n();
   // Kennzeichen NUR bei „npm run dev:staging“ (Diagnose). „npm run dev“ und der öffentliche Build zeigen keins.
   const isStaging = import.meta.env.VITE_DC_TARGET === 'staging';
@@ -39,9 +42,9 @@ export default function TopBar() {
           )}
           {activity && (
             <Link to="/me/notifications" className="inbox-link" onClick={activity.refresh}
-              aria-label={activity.ready ? t('pulse.count', { count: activity.feed.unread }) : t('pulse.title')}>
+              aria-label={activity.ready ? t('pulse.count', { count: unread }) : t('pulse.title')}>
               <Icon name="bell" size={20} />
-              {activity.ready && activity.feed.unread > 0 && <span>{activity.feed.unread}</span>}
+              {activity.ready && unread > 0 && <span>{unread}</span>}
             </Link>
           )}
           <AccentPicker />

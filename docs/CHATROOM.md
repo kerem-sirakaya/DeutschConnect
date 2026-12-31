@@ -1,7 +1,9 @@
 # Chatroom – Architektur, Sicherheit, Betrieb
 
-Stand: 2026-11-09 · Branch `integration-v1` · Migration `supabase/migrations/014_chat.sql`
-**Status: nur im Repository. Weder auf Staging noch auf Live ausgeführt. Nach dem Ausführen ist der Chat AUS.**
+Stand 31.12.2026 · Phase 4 · 014 und 020 auf Staging nach 021 installiert.
+**Nur Lina und Mert sind für den Chat freigeschaltet.** Das vorhandene verifizierte Admin-Konto
+darf ausschließlich Pilotmeldungen prüfen und abschließen. Die erweiterten Rollen in der Matrix
+beschreiben Fähigkeiten des Schemas und sind im Pilot nicht vergeben.
 
 Konzepte (Themenräume, Projekt-/Eventgruppen, Melden, Blockieren, Kontaktdaten-Schutz) stammen aus Kerems
 Codex-Version (Branch `codex-version-1.0`). Die Speicherung ist **nicht** übernommen: statt eines JSON-Gesamtpakets
@@ -22,8 +24,7 @@ Rest von DeutschConnect.
 | Moderation | Meldungen bearbeiten, Nachrichten löschen, Räume archivieren/löschen, Gespräche archivieren/löschen, zeitlich begrenzte Sperren (global / Raum), Audit-Protokoll, Einstellungen, Moderator:innen, Wortliste |
 
 Bewusst **nicht** umgesetzt: Online-Status, „schreibt gerade“, Lesebestätigungen, „zuletzt gesehen“, Profilbilder im
-Chat, Sprach-/Video-/Datei-/Bild-Nachrichten, Sticker, Anheften, komplexe Benachrichtigungen. Einzige Anzeige: Zahl
-offener eingehender Anfragen am Reiter „Nachrichtenanfragen“.
+Chat, Sprach-/Video-/Datei-/Bild-Nachrichten, Sticker, Anheften, komplexe Benachrichtigungen. Offene Anfragen und ungelesene Nachrichten werden separat gezählt.
 
 ## 2. Datenmodell (Migration 014)
 
@@ -44,15 +45,15 @@ offener eingehender Anfragen am Reiter „Nachrichtenanfragen“.
 | `chat_terms` | Wortliste (normalisiert, „exakt“ oder „Wortanfang“) | nur Admins |
 
 Abhängigkeiten: 001 (Profile, Ideen, Events), 005 (`admins`), 011 (`dc_has_contact_data`), 012 (`profile_sharing`),
-013 (`idea_members`). **Nicht** nötig: 008–010, 015–017.
+013 (`idea_members`), 008 (Eventarchiv). Die Live-Synchronisation von Einstellungen verwendet 021, sofern vorhanden.
 
 ## 3. Sicherheit
 
 - **Schreiben nur über Datenbank-Funktionen** (`SECURITY DEFINER`, `search_path = ''`). Jede Funktion ermittelt die
   Person selbst über `auth.uid()`; der Browser übergibt nie die eigene ID.
 - **RLS auf allen 13 Tabellen.** Direkter Zugriff: keine Schreibrechte für `anon`/`authenticated`. Nur 5 Tabellen
-  haben **Lese-Policies** – ausschließlich für Supabase Realtime:
-  `chat_messages` (nur sichtbare Nachrichten: Raum-Mitglied/Staff ohne Blockierung bzw. Gesprächsbeteiligte ohne
+  haben **Lese-Policies** für einzelne IDs, ohne Nachrichtentexte.
+  `chat_messages` (nur sichtbare Nachrichten für Mitglieder bzw. Beteiligte ohne
   Blockierung), `chat_reactions` (nur zu sichtbaren Nachrichten), `chat_requests` (nur eigene),
   `chat_conversations` (nur eigene), `chat_room_members` (nur eigene Zeilen). Alle anderen Tabellen: keine Policies,
   keine Rechte.
@@ -61,10 +62,10 @@ Abhängigkeiten: 001 (Profile, Ideen, Events), 005 (`admins`), 011 (`dc_has_cont
 - **Doppelte Gespräche/Anfragen** verhindert die Datenbank (eindeutige Indizes) – auch bei gleichzeitigen Anfragen.
 - **Sperren und Blockierungen** werden in jeder Schreib-Funktion geprüft (Nachricht, Anfrage, Annahme, Reaktion,
   Projektgruppe). Ein direkter API-Aufruf umgeht sie nicht.
-- **Rollen:** Admin = Eintrag in `public.admins` (005). Moderator:in = Eintrag in `chat_moderators` (nur Admins).
+- **Rollen.** Chat-Admins brauchen einen Eintrag in `admins` und in `chat_moderators`. Die Pilotprüfung ist separat.
   Profilfelder, Browser-Speicher oder Anfragen können keine Rolle verleihen.
 - **Private Inhalte für Admins:** nicht allgemein lesbar. Gespräche erscheinen in der Verwaltung nur als Metadaten.
-  Inhalte nur (a) als Beweis-Kopie einer Meldung oder (b) als Zusammenhang einer Meldung über
+  Inhalte nur (a) als Beweis-Kopie einer Meldung oder (b) als einzelne gemeldete Nachricht über
   `chat_mod_report_context` – mit Pflicht-Begründung und **immer protokolliert** (`view_private_context`).
   Private Nachrichten darf Moderation nur löschen, wenn sie gemeldet wurden.
 - **Kontaktdaten** (E-Mail, Links, Telefonnummern) werden abgelehnt (wie Nachhilfe, 011).
@@ -76,8 +77,8 @@ Abhängigkeiten: 001 (Profile, Ideen, Events), 005 (`admins`), 011 (`dc_has_cont
 | Aktion | Abgemeldet | Schüler:in | Raum-Mitglied | Gesprächs-Beteiligte | Moderation | Admin |
 |---|---|---|---|---|---|---|
 | Chat-Funktionen aufrufen | ✘ | ✔ (wenn eingeschaltet) | ✔ | ✔ | ✔ (auch wenn aus) | ✔ (auch wenn aus) |
-| Raum lesen/schreiben | ✘ | nur nach Beitritt | ✔ | – | lesen ✔ | lesen ✔ |
-| Privates Gespräch lesen | ✘ | ✘ | ✘ | ✔ (ohne Blockierung) | nur Meldung + protokollierter Zusammenhang | wie Moderation |
+| Raum lesen/schreiben | ✘ | nur nach Beitritt | ✔ | – | nur als Mitglied | nur als Mitglied |
+| Privates Gespräch lesen | ✘ | ✘ | ✘ | ✔ (ohne Blockierung) | nur die gemeldete Nachricht | wie Moderation |
 | Fremde Nachricht löschen | ✘ | ✘ | ✘ | ✘ | Räume ✔, privat nur gemeldet | wie Moderation |
 | Meldungen lesen | ✘ | ✘ | ✘ | ✘ | ✔ | ✔ |
 | Sperren | ✘ | ✘ | ✘ | ✘ | bis 7 Tage | bis 365 Tage |
@@ -110,7 +111,7 @@ Nachricht) · Ablehnen (Absender:in wartet 7 Tage, einstellbar) · Melden · Blo
 Gegenrichtung während einer offenen Anfrage: Hinweis „hat dir schon eine Anfrage geschickt“.
 Nur Personen mit **öffentlichem Profil** können Anfragen erhalten.
 
-**Meldung → Moderation:** Meldung (mit Beweis-Kopie) → `/chat/moderation` → Zusammenhang ansehen (protokolliert) →
+**Meldung → Moderation:** Meldung (mit Beweis-Kopie) → `/chat/moderation` → gemeldete Nachricht ansehen (protokolliert) →
 Nachricht löschen / Person sperren / erledigt / verworfen (jeweils mit Begründung, protokolliert).
 
 **Sperren:** Person, Bereich (ganzer Chat / ein Raum), Dauer (1 h, 24 h, 3 d, 7 d, 14 d, 30 d, eigene),
@@ -132,50 +133,52 @@ Dateien: `src/lib/chat.js`, `src/lib/chatApi.js`, `src/state/useChat.js`, `src/c
 
 **Beitreten / Raum betreten / Verlassen** (Themenräume, `RoomActionButtons.jsx`, Regel `roomActions()` in `chat.js`):
 - kein Mitglied: nur „Beitreten“. Die Raumseite zeigt dann nur Name, Beschreibung und „Beitreten“ – keine Nachrichten,
-  keine Mitgliederliste (gesperrt, sobald die Datenbank `DC042` meldet; Moderation darf weiter mitlesen).
+  keine Mitgliederliste (gesperrt, sobald die Datenbank `DC042` meldet).
 - Mitglied: „Raum betreten“ (öffnet `/chat/rooms/:id`) + „Verlassen“ (danach zurück zur Übersicht, kein Zugriff mehr).
 - Projekt-/Eventgruppen: kein Beitreten/Verlassen – Mitglied ist, wer im Projekt-Team bzw. verbindlich angemeldet ist.
 - Raumansicht: Name + Beschreibung oben, Verlauf mit Profilbild-Kürzel in der Profilfarbe (`avatar_color`, kommt als
   `sender_avatar_color` aus den Nachrichten-Funktionen), Name, Zeit; Eingabe + „Senden“ unten; Anzeige „Live“ bzw.
   „Aktualisiert regelmäßig“ (Realtime bzw. Fallback-Neuladen).
 - Rechte prüft ausschließlich die Datenbank: Lesen/Senden über die SECURITY-DEFINER-Funktionen
-  (`chat_can_read_room`, `chat_is_room_member`), direkter Tabellenzugriff/Realtime über die RLS-Policy auf
-  `chat_messages` (`chat_message_visible`). Die Knöpfe sind nur Anzeige.
+  (`chat_can_read_room`, `chat_is_room_member`). Der Server prüft jede Seite erneut.
 
-**Realtime:** Die App abonniert Änderungen an `chat_messages`, `chat_reactions`, `chat_requests`,
-`chat_conversations`, `chat_room_members` und lädt dann über die geprüften Funktionen neu (Signal-Inhalt wird nicht
-angezeigt). Welche Signale ankommen, entscheiden die RLS-Policies. Fallback: alle 20 s neu laden, wenn Realtime nicht
-verbunden ist (sonst alle 60 s). Die Migration trägt die 5 Tabellen in `supabase_realtime` ein.
+**Realtime.** Ein Kanal pro Konto hört ausschließlich auf die eigenen RLS-geschützten Zeilen in
+`dc_live`. Ein Signal enthält lediglich die eigene Konto-ID, Kategorie und zufällige IDs.
+Bei Änderungen werden die autorisierten Abfragen neu geladen. Lesesignale aktualisieren nur
+die eigene Übersicht. Bei Verbindungsverlust erfolgen neue Verbindungsversuche mit wachsendem Abstand
+und alle 30 Sekunden ein Abgleich bei sichtbarem Tab und bestehendem Netz. Nach dem Wiederverbinden
+wird sofort abgeglichen. Der Chat sendet keine Push-Mitteilungen.
 
-## 7. Ersten Admin festlegen (Staging)
+## 7. Rollen im Staging-Pilot
 
-Nur im SQL Editor (nie über die App):
-```sql
-insert into public.admins (user_id, note)
-select id, 'Staging-Admin' from auth.users where email = '<admin-email>';
-```
-Moderator:innen danach in der App: `/chat/moderation` → Einstellungen → „Zur Moderation ernennen“.
+`chat_config.pilot_users` enthält genau die beiden fiktiven Konten. Der Standard ist eine leere
+Liste. NULL würde die Beschränkung aufheben und ist nicht freigegeben. `pilot_reviewer` verweist
+auf den explizit freigegebenen, verifizierten Eintrag in `admins`. Die Rolle `reviewer`
+kann unter `/chat/moderation` Meldungen der Pilotkonten prüfen und begründet abschließen.
+Listenabruf, Nachrichtensichtung und Abschluss schreiben Audit-Einträge. Es gibt keinen
+Zugang zu Verläufen, Nachbarnachrichten, Sperren, Löschfunktionen oder Chat-Einstellungen.
 
-## 8. Chat ein- und ausschalten
+## 8. Abschaltung
 
-- **Einschalten:** `/chat/moderation` → Einstellungen → „Chat … einschalten“ (Begründung). Wirkt nur, wenn
-  mindestens eine Person mit Moderationsrechten existiert.
-- **Notabschaltung:** dieselbe Einstellung aus – oder im SQL Editor:
-  `update public.chat_config set enabled = false where id = 1;`
-  Alle Schüler:innen-Funktionen melden sofort „noch nicht freigeschaltet“; Daten bleiben erhalten.
+Die Datenbankverantwortlichen können die Zuordnung durch Leeren von `pilot_reviewer` widerrufen.
+Ohne weitere aktive Moderationsrolle sperrt dies auch den Pilot. Für eine vollständige Abschaltung
+den Schalter `enabled` auf false setzen. Die Prüfung greift bei der nächsten Serveranfrage.
+Schon angezeigte Texte lassen sich damit nicht zurückholen.
 
-## 9. Rückbau
+## 9. Wiederherstellung
 
-`supabase/rollback/014_chat_rollback.sql` entfernt alle Chat-Tabellen und -Funktionen (inkl. Daten!) und nimmt die
-Tabellen aus der Realtime-Veröffentlichung. Andere Tabellen bleiben unberührt. Vorher Meldungen/Protokoll exportieren,
-falls nötig. Lokal getestet: Rückbau → keine `chat_`-Objekte mehr, 001–013/017 unverändert → 014 erneut einspielbar.
+Keine alten Rollback-Dateien auf diesen Stand anwenden. Daten erhalten, Pilot sperren,
+Ursache eingrenzen und eine Sicherung ausschließlich in eine neue isolierte Umgebung zurückspielen.
+Siehe [Staging-Runbook](STAGING_RUNBOOK.md).
 
 ## 10. Tests
 
+SQL-Fixtures nur im isolierten Restore, nie in einem bestehenden Pilot. Die Konten müssen in der lokalen Pilotliste stehen.
+
 - `npm test` → `tests/chat.test.js` (Logik, API-Aufrufe, statische Prüfungen der Migration), `tests/i18n.test.js`.
-- `supabase/tests/014_chat_test.sql` – Staging, 5 Testkonten, endet mit `TESTERGEBNIS` und rollt alles zurück.
-  Lokal (Wegwerf-PostgreSQL 18 mit Supabase-Nachbildung) ausgeführt: 141 Prüfungen OK, 0 FEHL.
-- `supabase/tests/014_chat_room_access_test.sql` – 3 normale Testkonten (+ ein anderes Admin-Konto muss existieren):
+- `supabase/tests/014_chat_test.sql` – isolierter Restore, 5 Testkonten, endet mit `TESTERGEBNIS` und rollt alles zurück.
+  Auf dem isolierten PostgreSQL-17-Restore bestanden 142 Prüfungen.
+- `supabase/tests/014_chat_room_access_test.sql` – 3 normale Testkonten (plus gesonderte Chat-Moderation):
   Beitreten, Raum betreten, Nicht-Mitglied (Funktionen UND direkter SELECT), Senden/Empfangen, Verlassen,
   Wiederkommen, Eventgruppen (inkl. Erhalt nach automatischem Löschen, falls 018). Lokal: 23 × OK.
 - `npm test` → `tests/chatRoomAccess.test.js` (Knopf-Regel, Profilfarbe, Verdrahtung, Texte DE/TR/EN).
@@ -195,18 +198,6 @@ falls nötig. Lokal getestet: Rückbau → keine `chat_`-Objekte mehr, 001–013
 6. **Wer kann angeschrieben werden:** derzeit nur Personen mit öffentlichem Profil.
 7. **Wartezeit** nach Ablehnung (7 Tage), Limits (10 Anfragen/Tag, 10 Nachrichten/Minute).
 8. **Sperrgrenzen:** Moderation bis 7 Tage, Admins bis 365 Tage.
-9. **Ungelesen-Markierung und Vorschau in Gruppenräumen (Vorschlag, NICHT umgesetzt – braucht Freigabe).**
-   Heute gibt es **keinen** Lesestatus. Die Übersicht zeigt deshalb nur die echte Zeit der letzten Nachricht
-   (`chat_list_rooms().last_message_at`, nur für Mitglieder) und in privaten Chats Text + Zeit der letzten Nachricht
-   (`chat_list_conversations()`). Ein Ungelesen-Punkt wird bewusst nicht „geraten“.
-   Kleinster sicherer Weg (als Ergänzung in 014, solange 014 noch nirgends ausgeführt ist):
-   - Tabelle `chat_read_state(user_id, room_id | conversation_id, last_read_at)` – RLS an, keine direkten Rechte.
-   - `chat_mark_read(p_room, p_conversation)` (security definer): setzt `last_read_at = now()` nur, wenn
-     `chat_can_read_room` / `chat_can_read_conversation` erlaubt. Aufruf beim Öffnen eines Raums/Gesprächs,
-     **nicht** in der Übersicht.
-   - `chat_list_rooms()` / `chat_list_conversations()` liefern zusätzlich `has_unread` (neueste nicht gelöschte
-     fremde Nachricht > `last_read_at`) und – nur bei Lesezugriff – `last_body` + `last_sender_name`
-     (ein `left join lateral … limit 1`, wie bei den Gesprächen; keine Volltabellen-Abfrage).
 
 ## 12. Lesestand im Frontend (Migration 020)
 
@@ -215,7 +206,8 @@ falls nötig. Lokal getestet: Rückbau → keine `chat_`-Objekte mehr, 001–013
   `chat_conversation_messages` – ohne Token, ohne Punkte (einmal pro Sitzung geprüft).
 - **Markieren:** `MessageList` meldet nach dem Anzeigen `onDisplayed` → `chat_mark_read(token)` – nur wenn das Token
   zum gerade offenen Raum/Gespräch gehört, der Tab sichtbar ist und das Token noch nicht versucht wurde
-  (`canMarkRead`). Die Übersicht markiert nie. Abgelaufen (DC061) → einmal neu laden; DC060/DC062/DC042 → ignorieren.
-- **Übersicht:** `chat_inbox_state` → Vorschau „Name: Text“ / „Du: Text“, Zeit, kleiner Punkt bei `has_unread`.
-  Lädt neu bei neuen Nachrichten (Realtime + 20/60-s-Sicherheitsnetz) und nach jedem erfolgreichen Markieren.
+  (`canMarkRead`). Die Übersicht markiert nie. Der Lesestand gilt für den Verlauf bis zum Snapshot am Listenende. Ältere Seiten
+  verwenden Zeitstempel und UUID als Cursor und bekommen kein eigenes Lese-Token. Abgelaufen (DC061) → einmal neu laden; DC060/DC062/DC042 → ignorieren.
+- **Übersicht:** `chat_inbox_state` → Vorschau „Name: Text“ / „Du: Text“, Zeit, Anzahl über `unread_count`.
+  Lädt neu bei neuen Nachrichten (kontoeigenes Live-Signal) und nach jedem erfolgreichen Markieren.
 - Tests: `tests/chatReadState.test.js` (Logik + Verdrahtung), Datenbank: `supabase/tests/020_chat_read_state_test.sql`.

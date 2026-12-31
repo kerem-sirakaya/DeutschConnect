@@ -59,7 +59,7 @@ export default function ChatPage() {
         title={t('chat.title')}
         subtitle={t('chat.subtitle')}
         actions={
-          ready && isStaffRole(role) ? (
+          (ready && isStaffRole(role)) || role === 'reviewer' ? (
             <Link to="/chat/moderation" className="btn btn--secondary btn--sm">
               <Icon name="shield" size={16} /> {t('chat.mod.title')}
             </Link>
@@ -97,17 +97,20 @@ export default function ChatPage() {
 function RoomsTab({ readState }) {
   const { t, language } = useI18n();
   const rooms = useChatRooms({ live: true });
+  const [query, setQuery] = useState('');
   const action = useChatAction();
   const toast = useToast();
   if (rooms.status !== 'ready') return <ChatStateNotice result={rooms} />;
   // Feste Reihenfolge der Themenräume (wie in Kerems Version), nicht alphabetisch
-  const topics = rooms.data
+  const matching = rooms.data.filter(r => roomTitle(r, t, value => localize(value, language))
+    .toLocaleLowerCase(language).includes(query.trim().toLocaleLowerCase(language)));
+  const topics = matching
     .filter((r) => r.kind === 'topic')
     .sort((a, b) => TOPIC_SLUGS.indexOf(a.slug) - TOPIC_SLUGS.indexOf(b.slug));
   // Gruppen mit der neuesten Nachricht zuerst (echter Zeitstempel aus der Datenbank)
   // Gruppen, deren Titel eine ausgeblendete Schule nennt (src/data/schools.js), nicht auflisten – nur Anzeige
   const groups = sortByActivity(
-    rooms.data.filter((r) => r.kind !== 'topic' && !mentionsHiddenSchool(r.ideaTitle, r.eventTitle)),
+    matching.filter((r) => r.kind !== 'topic' && !mentionsHiddenSchool(r.ideaTitle, r.eventTitle)),
   );
 
   async function toggle(room) {
@@ -120,6 +123,8 @@ function RoomsTab({ readState }) {
 
   return (
     <div className="stack">
+      <input type="search" className="chat-filter" value={query} onChange={e => setQuery(e.target.value)}
+        placeholder={t('chat.findThread')} aria-label={t('chat.findThread')} />
       {action.error && <p className="notice notice--error" role="alert">{action.error}</p>}
       <section className="stack" aria-labelledby="chat-topics">
         <h2 id="chat-topics">{t('chat.topicRooms')}</h2>
@@ -179,7 +184,7 @@ function RoomsTab({ readState }) {
 function UnreadDot({ entry }) {
   const { t } = useI18n();
   if (!entry?.hasUnread) return null;
-  return <span className="chat-unread-dot" role="img" aria-label={t('chat.unread')} title={t('chat.unread')} />;
+  return <span className="badge badge--info">{t('chat.unread')} · {entry.unreadCount ?? 1}</span>;
 }
 
 /** „Ben: Hallo …“ + Zeit – oder „Noch keine Nachrichten“. */
@@ -219,16 +224,21 @@ function RoomActivity({ room, readState }) {
 function PrivateTab({ inbox, readState }) {
   const { t, language } = useI18n();
   const { conversations } = inbox;
+  const [query, setQuery] = useState('');
   const blocks = useChatBlocks();
   const action = useChatAction();
+  const filtered = conversations.data?.filter(c =>
+    c.otherName.toLocaleLowerCase(language).includes(query.trim().toLocaleLowerCase(language)));
   if (conversations.status !== 'ready') return <ChatStateNotice result={conversations} />;
 
   return (
     <div className="stack">
       <p className="muted">{t('chat.privateHint')}</p>
-      {conversations.data.length ? (
+      <input type="search" className="chat-filter" value={query} onChange={e => setQuery(e.target.value)}
+        placeholder={t('chat.findContact')} aria-label={t('chat.findContact')} />
+      {filtered.length ? (
         <ul className="card-list">
-          {conversations.data.map((c) => {
+          {filtered.map((c) => {
             const entry = readState?.get(chatTarget(null, c.id));
             return (
               <li key={c.id}>

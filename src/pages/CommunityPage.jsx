@@ -24,7 +24,7 @@ function Row({ to, title, detail, person, unread, icon }) {
     <Link to={to} className="community-row">
       {person ? <Avatar profile={person} /> : <Icon name={icon} size={19} />}
       <span><strong>{title}</strong>{detail && <small className="muted">{detail}</small>}</span>
-      {unread && <span className="badge badge--info">{t('chat.unread')}</span>}
+      {unread > 0 && <span className="badge badge--info">{t('chat.unread')} · {unread}</span>}
       <Icon name="chevronRight" size={16} />
     </Link>
   );
@@ -54,7 +54,7 @@ function Conversations() {
       {conversations.status !== 'ready' ? <ChatStateNotice result={conversations} /> :
         conversations.data.length ? conversations.data.slice(0, 3).map(c => (
           <Row key={c.id} icon="chat" title={c.otherName} to={'/chat/conversations/' + c.id}
-            unread={inbox?.get(chatTarget(null, c.id))?.hasUnread} />
+            unread={inbox?.get(chatTarget(null, c.id))?.unreadCount} />
         )) : <p className="muted">{t('chat.noConversations')}</p>}
     </>
   );
@@ -80,12 +80,12 @@ function PersonalActivities() {
 function Groups() {
   const { t, language } = useI18n();
   const { inbox } = useCommunity();
-  const rooms = useChatRooms();
+  const rooms = useChatRooms({ live: true });
   if (rooms.status !== 'ready') return <ChatStateNotice result={rooms} />;
   const groups = communityGroups(rooms.data).filter(r => r.isMember && !r.archived);
   return groups.length ? groups.slice(0, 3).map(room => (
     <Row key={room.id} icon="folder" title={roomTitle(room, t, v => localize(v, language))}
-      to={'/chat/rooms/' + room.id} unread={inbox?.get(chatTarget(room.id, null))?.hasUnread}
+      to={'/chat/rooms/' + room.id} unread={inbox?.get(chatTarget(room.id, null))?.unreadCount}
       detail={t('chat.memberCount', { count: room.memberCount })} />
   )) : <p className="muted">{t('chat.noGroups')}</p>;
 }

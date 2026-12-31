@@ -1348,6 +1348,12 @@
     "deleteConfirm": "Delete this message?",
     "reportAction": "Report",
     "composerLabel": "Write a message",
+    "older": "Load earlier messages",
+    "sending": "Sending …",
+    "findThread": "Search rooms and chats",
+    "findContact": "Search by name",
+    "openEventGroup": "Open event group",
+    "safety": "Be respectful, keep contact details private and report inappropriate messages. You can block direct contacts.",
     "composerPlaceholder": "Write a message …",
     "composerHint": "No phone numbers, email addresses or links. Please stay friendly.",
     "send": "Send",
@@ -1413,9 +1419,11 @@
       },
       "role": {
         "admin": "Admin",
-        "moderator": "Moderator"
+        "moderator": "Moderator",
+        "reviewer": "Pilot reviewer"
       },
       "roleHint": {
+        "reviewer": "Review reported pilot content and close cases only. All access is logged.",
         "admin": "You can manage everything. Every action is logged.",
         "moderator": "You handle reports, delete messages, ban for up to 7 days and archive rooms. Every action is logged."
       },
@@ -1438,9 +1446,9 @@
       "concerns": "concerns {name}",
       "note": "Note",
       "resolution": "Outcome",
-      "viewContext": "View context",
-      "contextRoom": "View the context of the reported message in the room?",
-      "contextPrivateWarning": "Caution: private chat. You will see up to 10 messages around the reported message. Access is logged with your reason.",
+      "viewContext": "Review report",
+      "contextRoom": "View reported message?",
+      "contextPrivateWarning": "Only the reported message is shown. Access and the reason are logged.",
       "deleteMessage": "Delete message",
       "deleteMessageConfirm": "Delete the reported message?",
       "resolve": "Resolve",

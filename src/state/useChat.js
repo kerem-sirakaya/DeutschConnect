@@ -1,3 +1,4 @@
+import { useChatUpdates } from './LiveContext.jsx';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '../lib/supabaseClient.js';
 import { useAppState } from './AppStateContext.jsx';
@@ -25,79 +26,20 @@ import {
  */
 const useChatRemote = (load, deps) => useRemote(load, () => null, deps, chatErrorKey);
 
-/** Neu-Laden zusammenfassen, damit viele Realtime-Signale nicht viele Anfragen auslösen. */
-function useDebounced(fn, delay = 300) {
-  const fnRef = useRef(fn);
-  fnRef.current = fn;
-  const timer = useRef(null);
-  useEffect(() => () => clearTimeout(timer.current), []);
-  return useRef(() => {
-    clearTimeout(timer.current);
-    timer.current = setTimeout(() => fnRef.current(), delay);
-  }).current;
-}
-
-/**
- * Realtime: auf Änderungen in Tabellen lauschen und dann `onChange` aufrufen (das lädt über die
- * geprüften Datenbank-Funktionen neu – der Inhalt des Signals wird nicht angezeigt).
- * Welche Zeilen ein Signal auslösen, entscheidet Supabase anhand der RLS-Policies aus 014.
- * Sicherheitsnetz: Ist Realtime nicht verbunden, wird alle 20 s neu geladen (sonst alle 60 s).
- *
- * subscriptions: [{ table, filter? }]
- */
-export function useChatRealtime(name, subscriptions, onChange, enabled = true) {
-  const trigger = useDebounced(onChange);
-  const [connected, setConnected] = useState(false);
-  const key = JSON.stringify(subscriptions);
-
-  useEffect(() => {
-    if (!enabled || !supabase) return undefined;
-    const channel = supabase.channel(`chat:${name}`);
-    for (const sub of subscriptions) {
-      channel.on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: sub.table, ...(sub.filter ? { filter: sub.filter } : {}) },
-        () => trigger(),
-      );
-    }
-    channel.subscribe((status) => setConnected(status === 'SUBSCRIBED'));
-    return () => {
-      setConnected(false);
-      supabase.removeChannel(channel);
-    };
-    // subscriptions werden über key verglichen
-  }, [name, key, enabled, trigger]);
-
-  useEffect(() => {
-    if (!enabled) return undefined;
-    const interval = setInterval(() => {
-      if (document.visibilityState === 'visible') trigger();
-    }, connected ? 60000 : 20000);
-    return () => clearInterval(interval);
-  }, [enabled, connected, trigger]);
-
-  return connected;
-}
-
 export function useChatStatus() {
   const { user } = useAppState();
   return useChatRemote(fetchChatStatus, [user.id]);
 }
 
 /**
- * live = true (nur Chat-Übersicht): bei neuer Nachricht / Beitritt neu laden, damit die Zeit der
+ * live = true: bei neuer Nachricht / Beitritt neu laden, damit die Zeit der
  * letzten Nachricht aktuell bleibt. Signale gibt es nur für Zeilen, die man laut RLS lesen darf;
- * geladen wird wie immer über chat_list_rooms(). Andere Stellen (Projekt-Link) brauchen das nicht.
+ * geladen wird wie immer über chat_list_rooms().
  */
 export function useChatRooms({ live = false } = {}) {
   const { user, mode } = useAppState();
   const rooms = useChatRemote(fetchRooms, [user.id]);
-  useChatRealtime(
-    'rooms',
-    [{ table: 'chat_messages' }, { table: 'chat_room_members' }],
-    () => rooms.reload(),
-    live && mode === 'account',
-  );
+  useChatUpdates(rooms.reload, live && mode === 'account');
   return rooms;
 }
 
@@ -108,21 +50,13 @@ export function useChatRoom(roomId) {
   // (kein Mitglied), meldet die Datenbank DC042 → die Seite bietet „Beitreten“ an.
   const ready = detail.status === 'ready' && Boolean(detail.data);
   const membership = detail.data?.isMember === true;
-  const loaded = useChatRemote(
-    (client) =>
-      ready ? loadMessages(client, { roomId }) : Promise.resolve({ target: chatTarget(roomId), messages: [], readToken: null }),
-    [user.id, roomId, ready, membership],
-  );
-  const messages = asMessages(loaded);
+  const { loaded, messages } = useThread(user.id, { roomId }, ready, membership);
   const markDisplayed = useReadTracking(chatTarget(roomId), loaded);
   const members = useChatRemote(
     (client) => (ready ? fetchRoomMembers(client, roomId) : Promise.resolve([])),
     [user.id, roomId, ready, membership],
   );
-  const live = useChatRealtime(
-    `room:${roomId}`,
-    [{ table: 'chat_messages', filter: `room_id=eq.${roomId}` }, { table: 'chat_reactions' }, { table: 'chat_room_members' }],
-    () => {
+  const live = useChatUpdates(() => {
       detail.reload();
       loaded.reload();
       members.reload();
@@ -136,10 +70,7 @@ export function useChatConversations(enabled = true) {
   const { user, mode } = useAppState();
   const conversations = useChatRemote(enabled ? fetchConversations : async () => [], [user.id, enabled]);
   const requests = useChatRemote(enabled ? fetchRequests : async () => [], [user.id, enabled]);
-  useChatRealtime(
-    'inbox',
-    [{ table: 'chat_requests' }, { table: 'chat_conversations' }, { table: 'chat_messages' }],
-    () => {
+  useChatUpdates(() => {
       conversations.reload();
       requests.reload();
     },
@@ -151,23 +82,9 @@ export function useChatConversations(enabled = true) {
 export function useChatConversation(conversationId) {
   const { user, mode } = useAppState();
   const detail = useChatRemote((client) => fetchConversation(client, conversationId), [user.id, conversationId]);
-  const loaded = useChatRemote(
-    (client) =>
-      detail.status === 'ready'
-        ? loadMessages(client, { conversationId })
-        : Promise.resolve({ target: chatTarget(null, conversationId), messages: [], readToken: null }),
-    [user.id, conversationId, detail.status === 'ready'],
-  );
-  const messages = asMessages(loaded);
+  const { loaded, messages } = useThread(user.id, { conversationId }, detail.status === 'ready');
   const markDisplayed = useReadTracking(chatTarget(null, conversationId), loaded);
-  const live = useChatRealtime(
-    `conversation:${conversationId}`,
-    [
-      { table: 'chat_messages', filter: `conversation_id=eq.${conversationId}` },
-      { table: 'chat_reactions' },
-      { table: 'chat_conversations', filter: `id=eq.${conversationId}` },
-    ],
-    () => {
+  const live = useChatUpdates(() => {
       detail.reload();
       loaded.reload();
     },
@@ -184,17 +101,38 @@ export function useChatBlocks() {
 // ---------- Lesestand (Migration 020) ----------
 
 /** Ergebnis von loadMessages → wie bisher: messages.data ist die Liste der Nachrichten. */
-function asMessages(loaded) {
-  return { ...loaded, data: loaded.status === 'ready' ? loaded.data?.messages ?? [] : loaded.data };
+function useThread(account, params, ready, membership) {
+  const target = chatTarget(params.roomId, params.conversationId);
+  const pages = useRef({ target, count: 1 });
+  useEffect(() => { pages.current = { target, count: 1 }; }, [target, account, membership]);
+  const loaded = useChatRemote(async client => {
+    if (!ready) return { target, messages: [], readToken: null };
+    // Refresh the visible window through the same authorization checks, including old pages.
+    const count = pages.current.target === target ? pages.current.count : 1;
+    const result = await loadMessages(client, params);
+    let batch = result.messages;
+    for (let i = 1; i < count && batch.length === 100; i++) {
+      const older = await loadMessages(client, { ...params, before: batch[0] });
+      batch = older.messages;
+      result.messages = batch.concat(result.messages);
+    }
+    return { ...result, more: batch.length === 100 && Boolean(result.readToken) };
+  }, [account, target, ready, membership]);
+  const history = {
+    more: loaded.data?.more,
+    busy: loaded.refreshing,
+    load() {
+      if (loaded.refreshing) return;
+      pages.current.count++;
+      loaded.reload();
+    },
+  };
+  return { loaded, messages: { ...loaded, history, data: loaded.data?.messages ?? [] } };
 }
 
 // Seiten melden „Lesestand geändert“ → offene Übersichten laden chat_inbox_state neu.
 const inboxListeners = new Set();
 export const notifyInboxChanged = () => inboxListeners.forEach((fn) => fn());
-
-// Token, die schon eingelöst wurden oder gerade werden – modulweit, damit doppelt laufende
-// Effekte (React StrictMode) oder schnelle Wiederholungen ein Token nie zweimal schicken.
-const attemptedTokens = new Set();
 
 /**
  * Lesestand für einen offenen Raum / ein offenes Gespräch.
@@ -208,6 +146,7 @@ const attemptedTokens = new Set();
  */
 function useReadTracking(target, loaded) {
   const result = loaded.status === 'ready' ? loaded.data : null;
+  const [attemptedTokens] = useState(() => new Set());
   const targetRef = useRef(target);
   targetRef.current = target;
   const reloadRef = useRef(loaded.reload);
@@ -225,6 +164,7 @@ function useReadTracking(target, loaded) {
     const attempt = () => {
       const visible = document.visibilityState === 'visible';
       if (!canMarkRead({ result, currentTarget: targetRef.current, visible, attempted: attemptedTokens })) return false;
+      attemptedTokens.clear();
       attemptedTokens.add(result.readToken);
       markRead(supabase, result.readToken)
         .then(() => notifyInboxChanged())
@@ -261,6 +201,6 @@ export function useChatInbox(enabled = true) {
     inboxListeners.add(reload);
     return () => inboxListeners.delete(reload);
   }, [reload]);
-  useChatRealtime('inbox-state', [{ table: 'chat_messages' }, { table: 'chat_room_members' }], reload, mode === 'account' && inbox.data instanceof Map);
+  useChatUpdates(reload, mode === 'account' && enabled, true);
   return inbox.status === 'ready' ? inbox.data : null;
 }

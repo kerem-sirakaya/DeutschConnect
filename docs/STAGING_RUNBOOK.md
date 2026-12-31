@@ -116,8 +116,8 @@ von 008 und deckt spätere Module nicht ab. Es eignet sich hier nicht zur Gesamt
 | 012 Profilfreigaben | Installiert, 17 von 17 bestanden. Ersetzt die Schulprüfung aus 011 |
 | 013 Projektmitglieder | Installiert, 26 von 26 bestanden |
 | 017 Bestenlisten | Installiert, 35 von 35 bestanden |
-| 014 Chat | Ausstehend und gesperrt. Benötigt 005, 011–013 sowie Prüfung von Leserechten, Moderation und Realtime |
-| 020 Lesestatus | Ausstehend und gesperrt. Benötigt 014 und eine zuverlässige Snapshot-Selbstprüfung |
+| 014 Chat | Installiert nach 021, nur fiktiver Pilot |
+| 020 Lesestatus | Installiert nach 014, private Live-Signale und Lesestände geprüft |
 | 018 und 019 | **Ausgeschlossen.** Automatische Event-Löschung und Zeitplan dafür. 019 würde den Archivierungsjob ersetzen |
 
 015 und 016 waren für die vier installierten Module keine Voraussetzung. Kein pauschales
@@ -283,13 +283,7 @@ Der Eigentümer akzeptierte diese Übergangslösung für den Staging-Lauf.
 Das geprüfte Backup bildet den Stand **vor 011** ab. Eine Wiederherstellung würde die
 vier Migrationen und spätere Änderungen zurücksetzen und braucht eine eigene Freigabe.
 
-**Chat bleibt gesperrt.** 014 und 020 gehören nicht zu diesem Lauf. Die lokale Fassung von 014
-benötigt den neuen Verifizierungshelfer aus 012. Sie beschränkt Realtime auf Signal- und Filter-IDs,
-entfernt die Personen-ID aus den Primärschlüsseln von Reaktionen und Raummitgliedschaften und
-prüft die Chatfreigabe. Die neuen Schlüssel sind für eine Erstinstallation vorgesehen. Bei bereits
-vorhandenen Chat-Tabellen anhalten und den Upgrade-Pfad gesondert prüfen. 020 vergibt für ältere
-Nachrichtenseiten kein Lese-Token und testet Snapshots mit festen Werten. Die SQL-Laufzeit,
-Realtime-Auslieferung, Moderationsrechte, Blockierungen und getrennten Sitzungen bleiben zu prüfen.
+014 und 020 waren von diesem früheren Lauf ausgeschlossen. Der aktuelle Stand steht unter Phase 4.
 
 ## 4. Fiktive Testkonten nach separater Freigabe
 
@@ -333,7 +327,7 @@ Die Registrierung bietet die Schule nicht mehr an; die Datenbank (Tabelle `schoo
 
 ## 5. Spätere Funktionstests nach separater Freigabe
 
-Nur für freigegebene Module und fiktive Konten. Chat-Tests erfordern eine eigene Freigabe.
+Historischer Testplan. Für den Pilot gelten die engeren Berechtigungen aus Phase 4. Keine Admin-, Sperr- oder Löschtests auf Staging.
 Die folgenden Fälle sind ein Testplan. Aus dem Plan lässt sich kein erfolgreicher Testlauf ableiten.
 
 Jeder Test: Aktion → **beide Konten neu laden** → Zustand muss bleiben.
@@ -391,3 +385,12 @@ Die additive Migration `021_personalization.sql` ist auf Staging angewendet. Abh
 - Lokal bestand 021 einschließlich anonymer und kontofremder Zugriffsversuche, Idempotenz, Import nach Entfernung, Projektentscheidungen und Eventänderung. Nach Anwendung auf Staging bestanden die sieben Katalogprüfungen zu RLS, Tabellenrechten, RPC-Rechten, Trigger und fehlender Chatinstallation.
 - Echte Auth-/PostgREST-Tests mit zwei fiktiven Konten und drei getrennten Chrome-Kontexten gegen einen lokal bereitgestellten Staging-Build. Geprüft wurden Anmeldung, Profilfreigabe und Rücknahme, Lesezeichen, Fortschritt nach Verbindungsfehler, Projektannahme und -ablehnung, Lesestatus und Kontotrennung. Nachhilfe wurde über die API geprüft. Temporäre Testprojekte und Nachhilfeeinträge wurden entfernt. Beide Entwicklerkonten bleiben privat. Registrierung bleibt aus.
 - Bei Fehlern zuerst die vorherige Frontend-Version benutzen und den Datenbankstand erhalten. Kein automatischer Restore und keine Löschung der neuen Tabelle. Die Sicherung enthält keine nach 021 angelegten Konten oder späteren Änderungen. Details in [PERSONALIZATION.md](PERSONALIZATION.md).
+
+## Phase 4 · Staging am 31.12.2026
+
+- Vor 014/020 erstellte verschlüsselte Sicherung `staging-2026-12-31T11-40-50-141Z` einschließlich 021. Alle drei aus dem privaten Drive zurückgeladenen Dateien stimmen per SHA-256 mit dem Manifest überein. Das frühere Backup vor 021 ist ein anderer Stand. Das gemeinsame Drive-Konto bleibt ein Ausfallrisiko. Passphrase getrennt halten.
+- PostgreSQL 17 im isolierten Restore, 66 von 66 Vergleichen vor und nach Wiederherstellung sowie ohne Abweichung unmittelbar vor der Migration. Chat- und 021-SQL-Prüfungen lokal erfolgreich, einschließlich 40 paralleler Ladevorgänge über dblink am lokalen Socket. Nur die beiden Tests zur ausgeschlossenen 018 entfielen. Für `020_pilot_local_test.sql` ausschließlich den geprüften isolierten Restore mit `connected.local_restore=verified` verwenden. Die älteren SQL-Skripte brauchen dort fiktive Konten, eine explizite Chat-Moderation und eine passende Pilotliste.
+- 014 und 020 wurden auf `zjwygmvzezjofoxaofhv` mit gemeinsamem Commit und beiden Selbstprüfungen installiert. Vier Themenräume, 15 Signal-Trigger, ausschließlich `dc_live` neu in der Realtime-Publikation. Nicht erneut ausführen. 018 und 019 bleiben ausgeschlossen.
+- Pilot auf Lina und Mert beschränkt. Keine Vollmoderation vergeben. Ein verifizierter Staging-Admin hat ausschließlich die widerrufbare Rolle `reviewer`. Die neue Rolle wurde im Restore gegen fremde Fälle, Nachbarnachrichten, Löschversuche und Widerruf geprüft. Keine Anmeldung als echte Adminperson. Siehe [Chatbetrieb und Abschaltung](CHATROOM.md).
+- Getrennte Chrome-Kontexte mit dem Staging-Build und echtem Auth, PostgREST und Realtime. Geprüft wurden Kontaktfreigabe und Rücknahme, eindeutiges Senden, Geräteabgleich, Wiederverbindung, Projektanfrage und Beitritt, Austritt mit sofortigem Zugriffsverlust, Eventzugang, Meldung, Blockierung, Abmeldung und Kontowechsel. Nach Austritt verweigert PostgREST den Direktaufruf des Raums mit P0002 sowie Verlauf und Mitglieder mit DC042.
+- Vor einer Schulerweiterung müssen Zuständigkeiten, Reaktionszeiten, Aufbewahrung, Eskalationsweg und Datenschutzfreigabe geklärt sein. Der Pilot begründet keine Produktionsfreigabe.

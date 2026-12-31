@@ -1,4 +1,5 @@
 import '../styles/chat.css';
+import ChatWorkspace from '../components/chat/ChatWorkspace.jsx';
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { useI18n } from '../i18n/LanguageContext.jsx';
@@ -16,7 +17,7 @@ export default function ChatConversationPage() {
   const { conversationId } = useParams();
   const { t, language } = useI18n();
   const navigate = useNavigate();
-  const { detail, messages, markDisplayed } = useChatConversation(conversationId);
+  const { detail, messages, live, markDisplayed } = useChatConversation(conversationId);
   const [panel, setPanel] = useState(null); // 'report' | 'block'
   const action = useChatAction();
 
@@ -43,25 +44,27 @@ export default function ChatConversationPage() {
   }
 
   return (
-    <div className="page page--narrow chat-page">
+    <ChatWorkspace key={conversationId}>
       <PageHeader title={conversation.otherName} subtitle={t('chat.privateTitle')} backTo="/chat?tab=private" />
       <p className="chat-context">
         <span className="badge badge--neutral">{t('chat.kind.private')}</span>
         {conversation.archived && <span className="badge badge--muted">{t('chat.archived')}</span>}
         <span className="muted">{t('chat.privateContextHint')}</span>
+        <span className={live ? 'chat-live chat-live--on' : 'chat-live'}>{t(live ? 'chat.liveOn' : 'chat.liveOff')}</span>
       </p>
 
       {messages.status === 'ready' ? (
         <section className="card chat-thread" aria-label={conversation.otherName}>
           <MessageList
             messages={messages.data}
+            history={messages.history}
             canInteract={!disabledText}
             onChanged={messages.reload}
             emptyText={t('chat.noMessagesYet')}
             onDisplayed={markDisplayed}
           />
           <MessageComposer
-            send={(body) => sendConversationMessage(supabase, conversationId, body)}
+            send={(body, nonce) => sendConversationMessage(supabase, conversationId, body, nonce)}
             onSent={messages.reload}
             disabledText={disabledText}
           />
@@ -93,6 +96,6 @@ export default function ChatConversationPage() {
         </div>
       )}
       {action.error && <p className="notice notice--error" role="alert">{action.error}</p>}
-    </div>
+    </ChatWorkspace>
   );
 }

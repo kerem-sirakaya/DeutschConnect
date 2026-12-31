@@ -61,12 +61,13 @@ export const resetReadTrackingCheck = () => {
  * Nachrichten + Lese-Token in EINER Datenbank-Abfrage (chat_load_messages). Ergebnis:
  * { target, messages, readToken } – readToken = null, wenn 020 fehlt.
  */
-export async function loadMessages(client, { roomId = null, conversationId = null, limit = 100 }) {
+export async function loadMessages(client, { roomId = null, conversationId = null, limit = 100, before = null }) {
   const target = chatTarget(roomId, conversationId);
   if (!readTrackingMissing) {
     try {
       const data = await call(client, 'chat_load_messages', {
-        p_room: roomId, p_conversation: conversationId, p_before: null, p_limit: limit,
+        p_room: roomId, p_conversation: conversationId, p_before: before?.createdAt ?? null, p_limit: limit,
+        ...(before && { p_before_id: before.id }),
       });
       return mapLoadResult(data, target);
     } catch (error) {
@@ -74,6 +75,7 @@ export async function loadMessages(client, { roomId = null, conversationId = nul
       readTrackingMissing = true;
     }
   }
+  if (before) return { target, messages: [], readToken: null };
   const messages = roomId ? await fetchRoomMessages(client, roomId) : await fetchConversationMessages(client, conversationId);
   return { target, messages, readToken: null };
 }
@@ -97,8 +99,8 @@ export async function fetchRoomMessages(client, roomId) {
   return ((await call(client, 'chat_room_messages', { p_room: roomId, p_before: null, p_limit: 100 })) ?? []).map(mapMessage);
 }
 
-export async function sendRoomMessage(client, roomId, body) {
-  const row = first(await call(client, 'chat_send_room_message', { p_room: roomId, p_body: body }));
+export async function sendRoomMessage(client, roomId, body, nonce) {
+  const row = first(await call(client, 'chat_send_room_message', { p_room: roomId, p_body: body, ...(nonce && { p_nonce: nonce }) }));
   return { id: row?.id ?? null, censored: row?.censored === true };
 }
 
@@ -131,8 +133,8 @@ export async function fetchConversationMessages(client, conversationId) {
   })) ?? []).map(mapMessage);
 }
 
-export async function sendConversationMessage(client, conversationId, body) {
-  const row = first(await call(client, 'chat_send_conversation_message', { p_conversation: conversationId, p_body: body }));
+export async function sendConversationMessage(client, conversationId, body, nonce) {
+  const row = first(await call(client, 'chat_send_conversation_message', { p_conversation: conversationId, p_body: body, ...(nonce && { p_nonce: nonce }) }));
   return { id: row?.id ?? null, censored: row?.censored === true };
 }
 

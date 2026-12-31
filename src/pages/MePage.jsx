@@ -1,3 +1,4 @@
+import { useCommunity } from '../state/CommunityContext.jsx';
 import { Link } from 'react-router';
 import FeatureContent from '../components/FeatureContent.jsx';
 import { LANGUAGES, useI18n } from '../i18n/LanguageContext.jsx';
@@ -21,6 +22,7 @@ export default function MePage() {
   const { t, language } = useI18n();
   const { user, ideas, events, eventsLoad, ideasLoad } = useAppState();
   const auth = useAuth();
+  const { unreadThreads } = useCommunity();
   const { now, memberships, feed, ready } = useActivity();
   const activity = useMyStats();
   const sharing = useMySharing();
@@ -78,7 +80,7 @@ export default function MePage() {
       </ul>
       <GettingStarted />
       <Link to="/me/notifications" className="card inbox-summary">
-        {ready ? t('pulse.count', { count: feed.unread }) : t('pulse.title')}
+        {ready ? t('pulse.count', { count: feed.unread + unreadThreads }) : t('pulse.title')}
       </Link>
       <div className="personal-dashboard__agenda">
         <FeatureContent feature="events">

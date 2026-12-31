@@ -121,7 +121,8 @@ test('markRead schickt nur das Token', async () => {
 
 test('Verdrahtung: markiert wird erst nach dem Anzeigen – nie aus der Übersicht', () => {
   const list = read('src', 'components', 'chat', 'MessageList.jsx');
-  assert.match(list, /useEffect\(\(\) => \{\s*onDisplayed\?\.\(\);\s*\}, \[onDisplayed\]\);/);
+  assert.ok(list.includes('if (follow.current) onDisplayed?.();'));
+  assert.match(list, /onScroll=\{trackPosition\}/);
   // Effekt steht VOR dem frühen return – auch eine leere Liste gilt als angezeigt
   assert.ok(list.indexOf('onDisplayed?.()') < list.indexOf('if (!count) return'));
   assert.match(read('src', 'pages', 'ChatRoomPage.jsx'), /onDisplayed=\{markDisplayed\}/);

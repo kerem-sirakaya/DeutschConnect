@@ -1,3 +1,5 @@
+import { useChatRooms } from '../state/useChat.js';
+import { useCommunity } from '../state/CommunityContext.jsx';
 import { SaveButton } from '../components/Opportunities.jsx';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
@@ -20,6 +22,7 @@ import { useToast } from '../components/toast/ToastContext.jsx';
 export default function EventDetailPage() {
   const { eventId } = useParams();
   const { t, language, locale } = useI18n();
+  const { enabled } = useCommunity();
   const { user, actions, getEvent, isRealAccount, registrationSync } = useAppState();
   const [now] = useState(() => new Date());
   const toast = useToast();
@@ -111,6 +114,7 @@ export default function EventDetailPage() {
             <RoleBadge role={role} />
           </div>
 
+          {enabled && role === 'registered' && <EventRoom eventId={event.id} />}
           <p className="lead">{localize(event.summary, language)}</p>
 
           <InfoList
@@ -232,4 +236,11 @@ export default function EventDetailPage() {
       </div>
     </div>
   );
+}
+
+function EventRoom({ eventId }) {
+  const { t } = useI18n();
+  const rooms = useChatRooms({ live: true });
+  const room = rooms.data?.find(r => r.eventId === eventId && r.isMember);
+  return room ? <Link className="btn btn--secondary btn--sm" to={'/chat/rooms/' + room.id}>{t('chat.openEventGroup')}</Link> : null;
 }

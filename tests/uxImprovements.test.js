@@ -110,10 +110,10 @@ test('Gruppen: neueste Nachricht zuerst, ohne Nachricht am Ende, Eingabe unverä
   assert.equal(rooms[0].id, 'a');
 });
 
-test('Übersicht lädt live nach, Projekt-Link nicht; Ungelesen-Punkt nur aus echtem Lesestand (020)', () => {
+test('Übersicht und Projekt-Link laden live nach, Ungelesen-Anzeige nur aus echtem Lesestand (020)', () => {
   const page = read('src', 'pages', 'ChatPage.jsx');
   assert.match(page, /useChatRooms\(\{ live: true \}\)/);
-  assert.match(read('src', 'components', 'chat', 'ProjectChatLink.jsx'), /useChatRooms\(\)/);
+  assert.match(read('src', 'components', 'chat', 'ProjectChatLink.jsx'), /useChatRooms\(\{ live: true \}\)/);
   // der Punkt hängt allein an has_unread aus chat_inbox_state – nie an Zeitstempeln geraten
   assert.match(page, /if \(!entry\?\.hasUnread\) return null;/);
   assert.doesNotMatch(page, /markRead|chat_mark_read|markDisplayed/);

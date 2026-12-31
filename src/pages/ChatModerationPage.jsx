@@ -32,10 +32,10 @@ export default function ChatModerationPage() {
   const [params] = useSearchParams();
   const status = useChatStatus();
   const role = status.data?.role ?? 'user';
-  const tabs = role === 'admin' ? ADMIN_TABS : STAFF_TABS;
+  const tabs = role === 'reviewer' ? ['reports'] : role === 'admin' ? ADMIN_TABS : STAFF_TABS;
   const tab = tabs.includes(params.get('tab')) ? params.get('tab') : 'reports';
 
-  if (status.status !== 'ready' || !isStaffRole(role)) {
+  if (status.status !== 'ready' || (!isStaffRole(role) && role !== 'reviewer')) {
     return (
       <div className="page">
         <PageHeader title={t('chat.mod.title')} backTo="/chat" />
@@ -121,12 +121,12 @@ function ReportCard({ report, role, language, onChanged }) {
               {t('chat.mod.viewContext')}
             </button>
           )}
-          {report.message_id && (
+          {role !== 'reviewer' && report.message_id && (
             <button type="button" className="btn btn--ghost btn--sm" onClick={() => setPanel('delete')}>
               {t('chat.mod.deleteMessage')}
             </button>
           )}
-          {report.target_user_id && (
+          {role !== 'reviewer' && report.target_user_id && (
             <button type="button" className="btn btn--ghost btn--sm" onClick={() => setPanel('ban')}>
               {t('chat.mod.banUser')}
             </button>

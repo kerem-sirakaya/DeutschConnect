@@ -1,4 +1,5 @@
 import '../styles/chat.css';
+import ChatWorkspace from '../components/chat/ChatWorkspace.jsx';
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { useI18n } from '../i18n/LanguageContext.jsx';
@@ -18,7 +19,7 @@ import { useToast } from '../components/toast/ToastContext.jsx';
 /**
  * Gruppenraum (/chat/rooms/:roomId) – „Raum betreten“: Themenraum, Projekt- oder Eventgruppe.
  *   * Kein Mitglied: nur Name, Beschreibung und „Beitreten“ – KEINE Nachrichten. Ob gelesen werden darf,
- *     entscheidet die Datenbank (chat_room_messages -> DC042); Moderation darf mitlesen.
+ *     entscheidet die Datenbank (chat_room_messages -> DC042).
  *   * Mitglied: Verlauf (Name, Profilbild-Kürzel, Zeit), Eingabe + „Senden“, neue Nachrichten live
  *     (Supabase Realtime, Sicherheitsnetz: regelmäßiges Neuladen – useChatRoom).
  *   * Verlassen: zurück zur Übersicht; danach liefert die Datenbank keine Nachrichten mehr.
@@ -73,7 +74,7 @@ export default function ChatRoomPage() {
   else if (!room.canWrite) disabledText = t('chat.readOnly');
 
   return (
-    <div className="page page--narrow chat-page">
+    <ChatWorkspace key={roomId}>
       <PageHeader title={title} subtitle={description} backTo="/chat" />
       <div className="chat-room-bar">
         <p className="chat-context">
@@ -98,13 +99,14 @@ export default function ChatRoomPage() {
           <section className="card chat-thread" aria-label={title}>
             <MessageList
               messages={messages.data}
+              history={messages.history}
               canInteract={room.canWrite}
               onChanged={messages.reload}
               emptyText={t('chat.emptyRoom')}
               onDisplayed={markDisplayed}
             />
             <MessageComposer
-              send={(body) => sendRoomMessage(supabase, roomId, body)}
+              send={(body, nonce) => sendRoomMessage(supabase, roomId, body, nonce)}
               onSent={messages.reload}
               disabledText={disabledText}
             />
@@ -133,6 +135,6 @@ export default function ChatRoomPage() {
           {reporting && <ReportForm targetType="room" targetId={roomId} onCancel={() => setReporting(false)} />}
         </div>
       )}
-    </div>
+    </ChatWorkspace>
   );
 }

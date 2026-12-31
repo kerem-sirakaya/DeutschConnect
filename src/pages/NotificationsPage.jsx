@@ -1,3 +1,4 @@
+import { useCommunity } from '../state/CommunityContext.jsx';
 import { Link } from 'react-router';
 import { useActivity } from '../state/ActivityContext.jsx';
 import { useI18n } from '../i18n/LanguageContext.jsx';
@@ -8,6 +9,9 @@ import PageHeader from '../components/PageHeader.jsx';
 export default function NotificationsPage() {
   const { t, language, locale } = useI18n();
   const { feed, markRead, toggle, deviceHint, ready, loading, refresh, busy } = useActivity();
+  const { inbox } = useCommunity();
+  const chats = [...(inbox?.values() ?? [])].filter(row => row.hasUnread)
+    .sort((a,b) => Date.parse(b.lastMessageAt) - Date.parse(a.lastMessageAt));
   const format = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' });
   return (
     <div className="page inbox">
@@ -21,8 +25,20 @@ export default function NotificationsPage() {
         </button>
       </div>
       {!ready && <p role="status" className="muted">{t(loading ? 'common.pageLoading' : 'pulse.partial')}</p>}
-      {ready && !feed.list.length && <p role="status" className="card muted">{t('pulse.empty')}</p>}
+      {ready && !chats.length && !feed.list.length && <p role="status" className="card muted">{t('pulse.empty')}</p>}
       <ul className="pulse-list">
+        {chats.map(row => {
+          const [kind, id] = row.target.split(':');
+          return (
+            <li className="card pulse-row" data-read="false" key={row.target}>
+              <Link to={'/chat/' + kind + 's/' + id}>
+                <strong>{t('chat.unread')} · {row.unreadCount ?? 1}</strong>
+                <span>{t(kind === 'room' ? 'chat.roomTitle' : 'chat.privateTitle')} · {row.lastSenderName}</span>
+                <time dateTime={row.lastMessageAt}>{format.format(new Date(row.lastMessageAt))}</time>
+              </Link>
+            </li>
+          );
+        })}
         {feed.list.map(n => (
           <li className="card pulse-row" data-read={n.read} key={n.key}>
             <Link to={n.to} onClick={() => markRead([n])}>

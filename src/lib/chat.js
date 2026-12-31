@@ -90,6 +90,7 @@ export function mapInboxRow(row) {
     lastSenderName: typeof row.last_sender_name === 'string' ? row.last_sender_name : null,
     lastIsOwn: row.last_is_own === true,
     hasUnread: row.has_unread === true,
+    ...(Number.isSafeInteger(row.unread_count) && { unreadCount: row.unread_count }),
   };
 }
 
@@ -271,7 +272,7 @@ export function mapSearchResult(row) {
 export function mapStatus(row) {
   return {
     enabled: row?.enabled === true,
-    role: ['admin', 'moderator'].includes(row?.role) ? row.role : 'user',
+    role: ['admin', 'moderator', 'reviewer'].includes(row?.role) ? row.role : 'user',
     banEndsAt: row?.ban_ends_at ?? null,
     cooldownHours: Number(row?.cooldown_hours) || 0,
   };

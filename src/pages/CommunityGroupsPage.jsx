@@ -4,7 +4,7 @@ import '../styles/chat.css';
 import { Link, useSearchParams } from 'react-router';
 import { useI18n } from '../i18n/LanguageContext.jsx';
 import { localize } from '../i18n/localize.js';
-import { roomTitle } from '../lib/chat.js';
+import { roomTitle, chatTarget } from '../lib/chat.js';
 import { communityGroups, normalizeGroupFilter } from '../lib/communityGroups.js';
 import { useChatRooms } from '../state/useChat.js';
 import PageHeader from '../components/PageHeader.jsx';
@@ -38,6 +38,7 @@ export default function CommunityGroupsPage() {
 }
 
 function GroupList() {
+  const { inbox } = useCommunity();
   const { t, language } = useI18n();
   const [params, setParams] = useSearchParams();
   const filter = normalizeGroupFilter(params.get('kind'));
@@ -73,6 +74,9 @@ function GroupList() {
               <Link to={`/chat/rooms/${room.id}`} className="card chat-list-item">
                 <span className="badge badge--info">{t(`chat.kind.${room.kind}`)}</span>
                 <span className="chat-list-item__title">{roomTitle(room, t, (v) => localize(v, language))}</span>
+                {inbox?.get(chatTarget(room.id))?.hasUnread && (
+                  <span className="badge badge--info">{t('chat.unread')} · {inbox.get(chatTarget(room.id)).unreadCount}</span>
+                )}
                 {room.archived && <span className="badge badge--muted">{t('chat.archived')}</span>}
                 <span className="muted small chat-list-item__preview">
                   {t('chat.memberCount', { count: room.memberCount })}

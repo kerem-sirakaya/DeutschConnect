@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useI18n } from '../../i18n/LanguageContext.jsx';
 import { MESSAGE_MAX, validateMessage } from '../../lib/chat.js';
 import { useChatAction } from './chatUi.jsx';
@@ -10,6 +10,8 @@ import { useToast } from '../toast/ToastContext.jsx';
  */
 export default function MessageComposer({ send, onSent, disabledText }) {
   const { t } = useI18n();
+  const pending = useRef(null);
+  const sending = useRef(false);
   const [body, setBody] = useState('');
   const [localError, setLocalError] = useState(null);
   const [censored, setCensored] = useState(false);
@@ -23,8 +25,14 @@ export default function MessageComposer({ send, onSent, disabledText }) {
     const problem = validateMessage(body);
     setLocalError(problem);
     if (problem) return;
-    const result = await action.run(() => send(body.trim()));
+    if (sending.current) return;
+    sending.current = true;
+    const text = body.trim();
+    if (pending.current?.text !== text) pending.current = { text, nonce: crypto.randomUUID() };
+    const result = await action.run(() => send(text, pending.current.nonce))
+      .finally(() => { sending.current = false; });
     if (result) {
+      pending.current = null;
       setBody('');
       setCensored(result.censored === true);
       // Erst nach der Bestätigung der Datenbank (bei Fehler ist result = false)
@@ -43,6 +51,7 @@ export default function MessageComposer({ send, onSent, disabledText }) {
         rows={2}
         maxLength={MESSAGE_MAX}
         value={body}
+        readOnly={action.busy}
         placeholder={t('chat.composerPlaceholder')}
         onChange={(event) => {
           setBody(event.target.value);
@@ -50,14 +59,14 @@ export default function MessageComposer({ send, onSent, disabledText }) {
         }}
         onKeyDown={(event) => {
           // Enter sendet, Umschalt+Enter macht eine neue Zeile
-          if (event.key === 'Enter' && !event.shiftKey) {
+          if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
             event.preventDefault();
             event.currentTarget.form.requestSubmit();
           }
         }}
       />
       <button type="submit" className="btn btn--primary" disabled={action.busy || !body.trim()}>
-        {t('chat.send')}
+        {t(action.busy ? 'chat.sending' : 'chat.send')}
       </button>
       <div className="chat-composer__status" role="status">
         {localError && <p className="notice notice--error">{t(localError)}</p>}

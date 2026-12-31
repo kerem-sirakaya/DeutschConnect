@@ -1348,6 +1348,12 @@
     "deleteConfirm": "Diese Nachricht löschen?",
     "reportAction": "Melden",
     "composerLabel": "Nachricht schreiben",
+    "older": "Ältere Nachrichten laden",
+    "sending": "Wird gesendet …",
+    "findThread": "Räume und Chats suchen",
+    "findContact": "Nach Namen suchen",
+    "openEventGroup": "Eventgruppe öffnen",
+    "safety": "Bleib respektvoll, teile keine Kontaktdaten und melde Grenzverletzungen. Du kannst private Kontakte blockieren.",
     "composerPlaceholder": "Nachricht schreiben …",
     "composerHint": "Keine Telefonnummern, E-Mail-Adressen oder Links. Bitte freundlich bleiben.",
     "send": "Senden",
@@ -1413,9 +1419,11 @@
       },
       "role": {
         "admin": "Admin",
-        "moderator": "Moderation"
+        "moderator": "Moderation",
+        "reviewer": "Pilotprüfung"
       },
       "roleHint": {
+        "reviewer": "Du kannst ausschließlich gemeldete Pilotinhalte prüfen und Fälle abschließen. Jeder Zugriff wird protokolliert.",
         "admin": "Du kannst alles verwalten. Jede Aktion wird protokolliert.",
         "moderator": "Du bearbeitest Meldungen, löschst Nachrichten, sperrst bis 7 Tage und archivierst Räume. Jede Aktion wird protokolliert."
       },
@@ -1438,9 +1446,9 @@
       "concerns": "betrifft {name}",
       "note": "Hinweis",
       "resolution": "Ergebnis",
-      "viewContext": "Zusammenhang ansehen",
-      "contextRoom": "Zusammenhang der gemeldeten Nachricht im Raum ansehen?",
-      "contextPrivateWarning": "Achtung: privater Chat. Du siehst bis zu 10 Nachrichten rund um die gemeldete Nachricht. Der Zugriff wird mit Begründung protokolliert.",
+      "viewContext": "Meldung prüfen",
+      "contextRoom": "Gemeldete Nachricht ansehen?",
+      "contextPrivateWarning": "Du siehst ausschließlich die gemeldete Nachricht. Der Zugriff wird mit Begründung protokolliert.",
       "deleteMessage": "Nachricht löschen",
       "deleteMessageConfirm": "Die gemeldete Nachricht löschen?",
       "resolve": "Erledigt",

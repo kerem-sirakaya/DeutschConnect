@@ -5,9 +5,9 @@
 -- Ausführen NACH 001, 005, 011, 012, 013 (Supabase Dashboard -> SQL Editor -> Run), als
 -- Datenbank-Eigentümer (postgres). IMMER die ganze Datei ausführen (nichts markieren).
 -- Läuft als EINE Transaktion; Teil 9 prüft am Ende selbst, ob alles sicher ist – sonst wird
--- ALLES zurückgerollt. Kann gefahrlos mehrfach ausgeführt werden.
+-- ALLES zurückgerollt. Erstinstallation vor 020.
 --
--- STATUS: NUR IM REPOSITORY. Erst STAGING (DeutschConnect-Staging), dann Freigabe durch Ege.
+-- STATUS: Staging-Pilot. Separate Freigabe für weitere Umgebungen erforderlich.
 --         Live NICHT ausführen. Der Chat ist nach dem Ausführen AUS (chat_config.enabled = false).
 --
 -- Grundidee: Konzepte aus Kerems Codex-Version (Themenräume, Projekt-/Eventgruppen, Melden,
@@ -20,16 +20,14 @@
 --   * Lesen über Funktionen (mit Anzeigenamen, Reaktionen, Block-Filter). Für Supabase Realtime
 --     haben 5 Tabellen zusätzlich SELECT-Policies (nur eigene/erlaubte Zeilen). Alle anderen
 --     Tabellen: RLS an, keine Policies, keine Rechte.
---   * Rollen: Admin = public.admins / is_admin() (Migration 005). Moderator:in = chat_moderators
---     (nur Admins können eintragen). Rechte werden IN DER DATENBANK geprüft.
+--   * Chat-Admin = admins UND chat_moderators. Pilot-Prüfung nur explizit in chat_config.
 --   * Nachrichten werden VOR dem Speichern durch den Wortfilter geschickt; gespeichert und
 --     ausgeliefert wird nur die zensierte Fassung. Kontaktdaten (E-Mail, Links, Telefon) werden
 --     abgelehnt (wie Nachhilfe, 011).
 --   * Private Chats: erst Anfrage, Gespräch erst nach Annahme. Pro Personenpaar höchstens eine
 --     offene Anfrage und ein Gespräch (eindeutige Indizes – auch bei gleichzeitigen Anfragen).
 --   * Sperren (global / pro Raum) und Blockieren werden bei JEDER Schreibaktion geprüft.
---   * Admins lesen private Nachrichten NICHT allgemein – nur den gemeldeten Inhalt und (protokolliert)
---     den Zusammenhang einer Meldung.
+--   * Sichtung nur gemeldeter Inhalte ohne umgebende Nachrichten.
 --
 -- Fehlercodes (SQLSTATE):
 --   42501 nicht angemeldet / keine Berechtigung · P0002 nicht gefunden · 22023 ungültige Eingabe
@@ -80,6 +78,9 @@ create table if not exists public.chat_config (
   updated_at             timestamptz not null default now(),
   updated_by             uuid references public.profiles (id) on delete set null
 );
+-- NULL erst nach ausdrücklicher Freigabe für die ganze Schule setzen.
+alter table public.chat_config add column if not exists pilot_users uuid[] default '{}';
+alter table public.chat_config add column if not exists pilot_reviewer uuid references public.admins(user_id) on delete set null;
 insert into public.chat_config (id) values (1) on conflict (id) do nothing;
 
 -- Moderator:innen (Admins stehen in public.admins aus 005).
@@ -442,7 +443,8 @@ on conflict (term_norm) do nothing;
 -- -----------------------------------------------------------------------------
 create or replace function public.chat_is_admin(p_uid uuid)
 returns boolean language sql stable security definer set search_path = '' as $$
-  select p_uid is not null and exists (select 1 from public.admins a where a.user_id = p_uid);
+  select p_uid is not null and exists (select 1 from public.admins a where a.user_id = p_uid)
+    and exists (select from public.chat_moderators where user_id = p_uid);
 $$;
 
 create or replace function public.chat_is_staff(p_uid uuid)
@@ -472,14 +474,15 @@ returns boolean language sql stable security definer set search_path = '' as $$
                select 1 from public.idea_members im where im.idea_id = i.id and im.user_id = p_uid and im.status = 'member'))))
        or (r.kind = 'event' and r.event_id is not null and exists (
              select 1 from public.event_registrations er
-              where er.event_id = r.event_id and er.user_id = p_uid and er.status = 'registered'))
+              where exists (select from public.events e where e.id = er.event_id and e.archived_at is null)
+                and er.event_id = r.event_id and er.user_id = p_uid and er.status = 'registered'))
        or (r.kind = 'event' and r.event_id is null and exists (
              select 1 from public.chat_room_members m where m.room_id = r.id and m.user_id = p_uid))));
 $$;
 
 create or replace function public.chat_can_read_room(p_room uuid, p_uid uuid)
 returns boolean language sql stable security definer set search_path = '' as $$
-  select public.chat_is_room_member(p_room, p_uid) or public.chat_is_staff(p_uid);
+  select public.chat_is_room_member(p_room, p_uid);
 $$;
 
 -- Gespräch lesen: nur die zwei Beteiligten und nur, solange keine Blockierung besteht.
@@ -492,13 +495,26 @@ returns boolean language sql stable security definer set search_path = '' as $$
 $$;
 
 -- Realtime muss die gleiche Freischaltung wie die RPCs beachten.
+-- Diese Rolle darf weder Räume betreten noch Personal oder Einstellungen verwalten.
+create or replace function public.chat_is_reviewer(p_uid uuid)
+returns boolean language sql stable security definer set search_path = '' as $$
+  select exists (select from public.chat_config c join public.admins a on a.user_id=c.pilot_reviewer
+    where c.enabled and a.user_id=p_uid and cardinality(c.pilot_users)=2
+      and not (p_uid=any(c.pilot_users)) and public.dc_verified_account(p_uid));
+$$;
+
+create or replace function public.chat_enabled_for(p_uid uuid)
+returns boolean language sql stable security definer set search_path = '' as $$
+  select exists (select from public.chat_config c where c.id = 1 and c.enabled
+    and (c.pilot_users is null or p_uid = any(c.pilot_users))
+    and (public.chat_is_reviewer(c.pilot_reviewer) or exists
+        (select from public.chat_moderators m where public.dc_verified_account(m.user_id))));
+$$;
+
 create or replace function public.chat_realtime_allowed()
 returns boolean language sql stable security definer set search_path = '' as $$
   select public.dc_verified_account(auth.uid()) and (
-    public.chat_is_staff(auth.uid()) or (
-      exists (select from public.chat_config where id = 1 and enabled)
-      and (exists (select from public.admins) or exists (select from public.chat_moderators))
-    )
+    public.chat_is_staff(auth.uid()) or public.chat_enabled_for(auth.uid())
   );
 $$;
 
@@ -548,8 +564,7 @@ begin
   if public.chat_is_staff(p_uid) then
     return;
   end if;
-  if not coalesce((select c.enabled from public.chat_config c where c.id = 1), false)
-     or not (exists (select 1 from public.admins) or exists (select 1 from public.chat_moderators)) then
+  if not public.chat_enabled_for(p_uid) then
     raise exception 'Chat ist ausgeschaltet' using errcode = 'DC040';
   end if;
 end;
@@ -601,7 +616,7 @@ drop function if exists public.chat_room_messages(uuid, timestamptz, integer);
 drop function if exists public.chat_conversation_messages(uuid, timestamptz, integer);
 drop function if exists public.chat_message_rows(uuid, uuid, uuid, timestamptz, integer);
 create or replace function public.chat_message_rows(p_room uuid, p_conversation uuid, p_uid uuid,
-                                                   p_before timestamptz, p_limit integer)
+                                                   p_before timestamptz, p_limit integer, p_before_id uuid)
 returns table (id uuid, sender_id uuid, sender_name text, sender_avatar_color text, is_own boolean, body text,
                censored boolean, created_at timestamptz, deleted boolean, reactions jsonb)
 language sql stable security definer set search_path = '' as $$
@@ -619,12 +634,12 @@ language sql stable security definer set search_path = '' as $$
         from public.chat_messages m
         join public.profiles p on p.id = m.sender_id
        where (m.room_id = p_room or m.conversation_id = p_conversation)
-         and (p_before is null or m.created_at < p_before)
+         and (p_before is null or m.created_at < p_before or (m.created_at = p_before and m.id < p_before_id))
          and not public.chat_is_blocked(p_uid, m.sender_id)
-       order by m.created_at desc
+       order by m.created_at desc, m.id desc
        limit least(greatest(coalesce(p_limit, 50), 1), 100)
     ) x
-   order by x.created_at asc;
+   order by x.created_at asc, x.id asc;
 $$;
 
 -- -----------------------------------------------------------------------------
@@ -638,10 +653,10 @@ declare
   uid uuid := public.chat_require_user();
 begin
   return query
-    select coalesce(c.enabled, false)
-             and (exists (select 1 from public.admins) or exists (select 1 from public.chat_moderators)),
+    select public.chat_enabled_for(uid),
            case when public.chat_is_admin(uid) then 'admin'
-                when public.chat_is_staff(uid) then 'moderator' else 'user' end,
+                when public.chat_is_staff(uid) then 'moderator'
+                when public.chat_is_reviewer(uid) then 'reviewer' else 'user' end,
            (select b.ends_at from public.chat_active_ban(uid, null) b where b.scope = 'global'),
            c.request_cooldown_hours
       from public.chat_config c where c.id = 1;
@@ -662,7 +677,7 @@ begin
     select r.id, r.kind, r.slug, r.idea_id, i.title, r.event_id, coalesce(e.title, r.event_title),
            public.chat_is_room_member(r.id, uid),
            case
-             when r.kind = 'topic' or r.event_id is null
+             when r.kind = 'topic' or (r.kind = 'event' and r.event_id is null)
                then (select count(*)::integer from public.chat_room_members m where m.room_id = r.id)
              when r.kind = 'project' then 1 + (select count(*)::integer from public.idea_members im
                                        where im.idea_id = r.idea_id and im.status = 'member')
@@ -731,7 +746,7 @@ begin
   if not public.chat_is_staff(uid) then
     raise exception 'Keine Berechtigung' using errcode = '42501';
   end if;
-  if not exists (select 1 from public.events e where e.id = p_event and e.status in ('planned', 'confirmed')) then
+  if not exists (select 1 from public.events e where e.id = p_event and e.archived_at is null and e.status in ('planned', 'confirmed')) then
     raise exception 'Event nicht gefunden' using errcode = 'P0002';
   end if;
   insert into public.chat_rooms (kind, event_id, created_by) values ('event', p_event, uid)
@@ -806,7 +821,7 @@ begin
 end;
 $$;
 
--- Mitgliederliste (nur Vornamen) – nur für Mitglieder bzw. Staff.
+-- Mitgliederliste nur für Mitglieder.
 create or replace function public.chat_room_members(p_room uuid)
 returns table (user_id uuid, first_name text, is_self boolean)
 language plpgsql stable security definer set search_path = '' as $$
@@ -823,7 +838,7 @@ begin
   return query
     select p.id, p.first_name, p.id = uid
       from public.profiles p
-     where not public.chat_is_blocked(uid, p.id)
+     where not public.chat_is_blocked(uid, p.id) and public.chat_enabled_for(p.id)
        and ((r.kind = 'topic' and exists (select 1 from public.chat_room_members m where m.room_id = r.id and m.user_id = p.id))
          or (r.kind = 'project' and (p.id = (select i.author_id from public.ideas i where i.id = r.idea_id)
                or exists (select 1 from public.idea_members im where im.idea_id = r.idea_id and im.user_id = p.id and im.status = 'member')))
@@ -835,7 +850,7 @@ begin
 end;
 $$;
 
-create or replace function public.chat_room_messages(p_room uuid, p_before timestamptz default null, p_limit integer default 50)
+create or replace function public.chat_room_messages(p_room uuid, p_before timestamptz default null, p_limit integer default 50, p_before_id uuid default null)
 returns table (id uuid, sender_id uuid, sender_name text, sender_avatar_color text, is_own boolean, body text,
                censored boolean, created_at timestamptz, deleted boolean, reactions jsonb)
 language plpgsql stable security definer set search_path = '' as $$
@@ -846,11 +861,15 @@ begin
   if not public.chat_can_read_room(p_room, uid) then
     raise exception 'Kein Zugriff' using errcode = 'DC042';
   end if;
-  return query select * from public.chat_message_rows(p_room, null, uid, p_before, p_limit);
+  return query select * from public.chat_message_rows(p_room, null, uid, p_before, p_limit, p_before_id);
 end;
 $$;
 
 -- Ratenbegrenzung für Nachrichten (alle Räume + Gespräche zusammen).
+alter table public.chat_messages add column if not exists client_nonce uuid;
+create unique index if not exists chat_sender_nonce on public.chat_messages(sender_id, client_nonce)
+  where client_nonce is not null;
+
 create or replace function public.chat_require_message_rate(p_uid uuid)
 returns void language plpgsql stable security definer set search_path = '' as $$
 begin
@@ -862,7 +881,7 @@ begin
 end;
 $$;
 
-create or replace function public.chat_send_room_message(p_room uuid, p_body text)
+create or replace function public.chat_send_room_message(p_room uuid, p_body text, p_nonce uuid default null)
 returns table (id uuid, censored boolean)
 language plpgsql volatile security definer set search_path = '' as $$
 #variable_conflict use_column
@@ -885,10 +904,16 @@ begin
     raise exception 'Raum archiviert' using errcode = 'DC050';
   end if;
   perform public.chat_require_not_banned(uid, p_room);
+  perform pg_advisory_xact_lock(hashtextextended(uid::text,14));
+  if p_nonce is not null then
+    return query select m.id, m.censored from public.chat_messages m
+      where m.sender_id = uid and m.client_nonce = p_nonce and m.room_id = p_room;
+    if found then return; end if;
+  end if;
   perform public.chat_require_message_rate(uid);
   select * into clean from public.chat_clean_text(p_body, 1000);
-  insert into public.chat_messages (room_id, sender_id, body, censored)
-  values (p_room, uid, clean.body, clean.censored)
+  insert into public.chat_messages (room_id, sender_id, body, censored, client_nonce)
+  values (p_room, uid, clean.body, clean.censored, p_nonce)
   returning chat_messages.id into mid;
   return query select mid, clean.censored;
 end;
@@ -967,6 +992,7 @@ begin
   if p_recipient is null or p_recipient = uid
      or not exists (select 1 from public.profiles p where p.id = p_recipient)
      or not public.dc_verified_account(p_recipient)
+     or not public.chat_enabled_for(p_recipient)
      or not coalesce((select s.is_public from public.profile_sharing s where s.user_id = p_recipient), false) then
     raise exception 'Person nicht erreichbar' using errcode = 'DC049';
   end if;
@@ -986,6 +1012,7 @@ begin
     raise exception 'Offene Anfrage besteht' using errcode = 'DC046',
       hint = case when pending.sender_id = uid then 'outgoing' else 'incoming' end;
   end if;
+  perform pg_advisory_xact_lock(hashtextextended(uid::text,14));
   select * into cfg from public.chat_config c where c.id = 1;
   select max(r.decided_at) into last_declined from public.chat_requests r
    where r.sender_id = uid and r.recipient_id = p_recipient and r.status = 'declined';
@@ -1053,6 +1080,10 @@ begin
     return null;
   end if;
   perform public.chat_require_not_banned(uid, null);
+  if not public.chat_enabled_for(req.sender_id) or not public.dc_verified_account(req.sender_id) then
+    raise exception 'Person nicht erreichbar' using errcode = 'DC049';
+  end if;
+  perform public.chat_require_not_banned(req.sender_id, null);
   if public.chat_is_blocked(req.sender_id, req.recipient_id) then
     raise exception 'Blockiert' using errcode = 'DC045';
   end if;
@@ -1127,7 +1158,7 @@ end;
 $$;
 
 create or replace function public.chat_conversation_messages(p_conversation uuid, p_before timestamptz default null,
-                                                            p_limit integer default 50)
+                                                            p_limit integer default 50, p_before_id uuid default null)
 returns table (id uuid, sender_id uuid, sender_name text, sender_avatar_color text, is_own boolean, body text,
                censored boolean, created_at timestamptz, deleted boolean, reactions jsonb)
 language plpgsql stable security definer set search_path = '' as $$
@@ -1138,11 +1169,11 @@ begin
   if not public.chat_can_read_conversation(p_conversation, uid) then
     raise exception 'Kein Zugriff' using errcode = 'DC042';
   end if;
-  return query select * from public.chat_message_rows(null, p_conversation, uid, p_before, p_limit);
+  return query select * from public.chat_message_rows(null, p_conversation, uid, p_before, p_limit, p_before_id);
 end;
 $$;
 
-create or replace function public.chat_send_conversation_message(p_conversation uuid, p_body text)
+create or replace function public.chat_send_conversation_message(p_conversation uuid, p_body text, p_nonce uuid default null)
 returns table (id uuid, censored boolean)
 language plpgsql volatile security definer set search_path = '' as $$
 #variable_conflict use_column
@@ -1159,10 +1190,16 @@ begin
     raise exception 'Gespräch archiviert' using errcode = 'DC050';
   end if;
   perform public.chat_require_not_banned(uid, null);
+  perform pg_advisory_xact_lock(hashtextextended(uid::text,14));
+  if p_nonce is not null then
+    return query select m.id, m.censored from public.chat_messages m
+      where m.sender_id = uid and m.client_nonce = p_nonce and m.conversation_id = p_conversation;
+    if found then return; end if;
+  end if;
   perform public.chat_require_message_rate(uid);
   select * into clean from public.chat_clean_text(p_body, 1000);
-  insert into public.chat_messages (conversation_id, sender_id, body, censored)
-  values (p_conversation, uid, clean.body, clean.censored)
+  insert into public.chat_messages (conversation_id, sender_id, body, censored, client_nonce)
+  values (p_conversation, uid, clean.body, clean.censored, p_nonce)
   returning chat_messages.id into mid;
   return query select mid, clean.censored;
 end;
@@ -1215,7 +1252,8 @@ returns boolean language plpgsql volatile security definer set search_path = '' 
 declare
   uid uuid := public.chat_require_user();
 begin
-  if p_user is null or p_user = uid or not exists (select 1 from public.profiles p where p.id = p_user) then
+  perform public.chat_require_enabled(uid);
+  if p_user is null or p_user = uid or (p_blocked and not public.chat_enabled_for(p_user)) or not exists (select 1 from public.profiles p where p.id = p_user) then
     raise exception 'Person nicht gefunden' using errcode = 'P0002';
   end if;
   if p_blocked then
@@ -1237,6 +1275,7 @@ language plpgsql stable security definer set search_path = '' as $$
 declare
   uid uuid := public.chat_require_user();
 begin
+  perform public.chat_require_enabled(uid);
   return query
     select p.id, p.first_name, b.created_at from public.chat_blocks b
       join public.profiles p on p.id = b.blocked_id
@@ -1255,6 +1294,7 @@ declare
   req record;
   note_clean text;
 begin
+  perform public.chat_require_enabled(uid);
   if p_category is null or p_category not in ('language', 'harassment', 'discrimination', 'privacy', 'spam', 'other') then
     raise exception 'Ungültige Kategorie' using errcode = '22023';
   end if;
@@ -1275,7 +1315,7 @@ begin
             nullif(msg.body, ''), msg.created_at)
     returning id into rid;
   elsif p_target_type = 'user' then
-    if p_target_id is null or p_target_id = uid or not exists (select 1 from public.profiles p where p.id = p_target_id) then
+    if p_target_id is null or p_target_id = uid or not public.chat_enabled_for(p_target_id) or not exists (select 1 from public.profiles p where p.id = p_target_id) then
       raise exception 'Nicht gefunden' using errcode = 'P0002';
     end if;
     insert into public.chat_reports (reporter_id, target_type, category, note, target_user_id)
@@ -1351,16 +1391,33 @@ begin
 end;
 $$;
 
+create or replace function public.chat_review_allowed(p_uid uuid, p_report uuid)
+returns boolean language sql stable security definer set search_path = '' as $$
+  select public.chat_is_staff(p_uid) or (public.chat_is_reviewer(p_uid) and exists (
+    select from public.chat_reports r cross join public.chat_config c
+     where r.id=p_report and r.reporter_id=any(c.pilot_users)
+       and (r.target_user_id=any(c.pilot_users) or r.target_type='room')
+       and (r.conversation_id is null or exists(select from public.chat_conversations v
+         where v.id=r.conversation_id and v.user_a=any(c.pilot_users) and v.user_b=any(c.pilot_users)))
+  ));
+$$;
+
 create or replace function public.chat_mod_list_reports(p_status text default 'open')
 returns table (id uuid, target_type text, category text, note text, status text, created_at timestamptz,
                reporter_name text, target_user_id uuid, target_user_name text, message_id uuid, room_id uuid,
                room_slug text, conversation_id uuid, request_id uuid, evidence text, evidence_sent_at timestamptz,
                resolved_at timestamptz, resolution text)
-language plpgsql stable security definer set search_path = '' as $$
+language plpgsql volatile security definer set search_path = '' as $$
 #variable_conflict use_column
 declare
-  uid uuid := public.chat_require_staff();
+  uid uuid := public.chat_require_user();
 begin
+  if not (public.chat_is_staff(uid) or public.chat_is_reviewer(uid)) then
+    raise exception 'Keine Berechtigung' using errcode = '42501';
+  end if;
+  if public.chat_is_reviewer(uid) then
+    perform public.chat_audit(uid, 'list_pilot_reports', 'reports', null, null);
+  end if;
   return query
     select r.id, r.target_type, r.category, r.note, r.status, r.created_at, rp.first_name, r.target_user_id,
            tu.first_name, r.message_id, r.room_id, cr.slug, r.conversation_id, r.request_id, r.evidence,
@@ -1369,7 +1426,7 @@ begin
       left join public.profiles rp on rp.id = r.reporter_id
       left join public.profiles tu on tu.id = r.target_user_id
       left join public.chat_rooms cr on cr.id = r.room_id
-     where p_status is null or r.status = p_status
+     where (p_status is null or r.status = p_status) and public.chat_review_allowed(uid,r.id)
      order by r.created_at desc
      limit 200;
 end;
@@ -1378,14 +1435,14 @@ $$;
 create or replace function public.chat_mod_resolve_report(p_report uuid, p_status text, p_resolution text)
 returns void language plpgsql volatile security definer set search_path = '' as $$
 declare
-  uid uuid := public.chat_require_staff();
+  uid uuid := public.chat_require_user();
   v_reason text := public.chat_require_reason(p_resolution);
 begin
   if p_status not in ('resolved', 'dismissed') then
     raise exception 'Ungültiger Status' using errcode = '22023';
   end if;
   update public.chat_reports r set status = p_status, resolved_by = uid, resolved_at = now(), resolution = v_reason
-   where r.id = p_report;
+   where r.id = p_report and r.status='open' and public.chat_review_allowed(uid,r.id);
   if not found then
     raise exception 'Meldung nicht gefunden' using errcode = 'P0002';
   end if;
@@ -1393,20 +1450,19 @@ begin
 end;
 $$;
 
--- Zusammenhang einer Meldung (bis zu 5 Nachrichten davor/danach). Bei privaten Gesprächen nur
--- über diesen Weg, mit Begründung, und IMMER protokolliert (geringstmöglicher Zugriff).
+-- Ausschließlich die gemeldete Nachricht mit Begründung und Audit.
 create or replace function public.chat_mod_report_context(p_report uuid, p_reason text)
 returns table (id uuid, sender_name text, body text, created_at timestamptz, deleted boolean, is_reported boolean)
 language plpgsql volatile security definer set search_path = '' as $$
 #variable_conflict use_column
 declare
-  uid uuid := public.chat_require_staff();
+  uid uuid := public.chat_require_user();
   v_reason text := public.chat_require_reason(p_reason);
   rep record;
   anchor record;
 begin
-  select * into rep from public.chat_reports r where r.id = p_report;
-  if not found or rep.message_id is null then
+  select * into rep from public.chat_reports r where r.id = p_report and r.status='open' and public.chat_review_allowed(uid,r.id);
+  if not found or rep.message_id is null or rep.status <> 'open' then
     raise exception 'Kein Nachrichtenbezug' using errcode = 'P0002';
   end if;
   select * into anchor from public.chat_messages m where m.id = rep.message_id;
@@ -1420,17 +1476,9 @@ begin
                                                'room_id', anchor.room_id));
   return query
     select x.id, p.first_name, x.body, x.created_at, x.deleted_at is not null, x.id = anchor.id
-      from (
-        (select m.* from public.chat_messages m
-          where (m.room_id = anchor.room_id or m.conversation_id = anchor.conversation_id)
-            and m.created_at <= anchor.created_at order by m.created_at desc limit 6)
-        union
-        (select m.* from public.chat_messages m
-          where (m.room_id = anchor.room_id or m.conversation_id = anchor.conversation_id)
-            and m.created_at > anchor.created_at order by m.created_at asc limit 5)
-      ) x
+      from public.chat_messages x
       join public.profiles p on p.id = x.sender_id
-     order by x.created_at;
+     where x.id = anchor.id;
 end;
 $$;
 
@@ -1692,7 +1740,7 @@ declare
   uid uuid := public.chat_require_admin();
 begin
   return query
-    select p.id, p.first_name, 'admin'::text, null::text from public.admins a join public.profiles p on p.id = a.user_id
+    select p.id, p.first_name, 'admin'::text, null::text from public.admins a join public.profiles p on p.id = a.user_id where public.chat_is_staff(a.user_id)
     union all
     select p.id, p.first_name, 'moderator'::text, m.note from public.chat_moderators m join public.profiles p on p.id = m.user_id
      where not exists (select 1 from public.admins a where a.user_id = m.user_id)
@@ -1731,8 +1779,7 @@ declare
 begin
   return query
     select c.enabled, c.request_cooldown_hours, c.requests_per_day, c.messages_per_minute,
-           ((select count(*) from public.admins) + (select count(*) from public.chat_moderators m
-              where not exists (select 1 from public.admins a where a.user_id = m.user_id)))::integer
+           (select count(*) from public.chat_moderators)::integer
       from public.chat_config c where c.id = 1;
 end;
 $$;
@@ -1803,12 +1850,12 @@ declare
   user_functions text[] := array[
     'public.chat_realtime_allowed()', 'public.chat_status()', 'public.chat_list_rooms()', 'public.chat_join_room(uuid)', 'public.chat_leave_room(uuid)',
     'public.chat_create_project_room(uuid)', 'public.chat_create_event_room(uuid)', 'public.chat_room_detail(uuid)',
-    'public.chat_room_members(uuid)', 'public.chat_room_messages(uuid,timestamptz,integer)',
-    'public.chat_send_room_message(uuid,text)', 'public.chat_delete_own_message(uuid)',
+    'public.chat_room_members(uuid)', 'public.chat_room_messages(uuid,timestamptz,integer,uuid)',
+    'public.chat_send_room_message(uuid,text,uuid)', 'public.chat_delete_own_message(uuid)',
     'public.chat_toggle_reaction(uuid,text)', 'public.chat_send_request(uuid,text)', 'public.chat_list_requests()',
     'public.chat_respond_request(uuid,boolean)', 'public.chat_cancel_request(uuid)',
     'public.chat_list_conversations()', 'public.chat_conversation_detail(uuid)',
-    'public.chat_conversation_messages(uuid,timestamptz,integer)', 'public.chat_send_conversation_message(uuid,text)',
+    'public.chat_conversation_messages(uuid,timestamptz,integer,uuid)', 'public.chat_send_conversation_message(uuid,text,uuid)',
     'public.chat_search(text,integer)', 'public.chat_set_block(uuid,boolean)', 'public.chat_list_blocks()',
     'public.chat_report(text,uuid,text,text)',
     'public.chat_mod_list_reports(text)', 'public.chat_mod_resolve_report(uuid,text,text)',
@@ -1824,12 +1871,12 @@ declare
     'public.chat_admin_set_term(text,boolean,text,boolean)'];
   internal_functions text[] := array[
     'public.chat_norm(text)', 'public.chat_is_bad_word(text)', 'public.chat_censor(text)',
-    'public.chat_is_admin(uuid)', 'public.chat_is_staff(uuid)', 'public.chat_is_blocked(uuid,uuid)',
+    'public.chat_is_reviewer(uuid)', 'public.chat_review_allowed(uuid,uuid)', 'public.chat_enabled_for(uuid)', 'public.chat_is_admin(uuid)', 'public.chat_is_staff(uuid)', 'public.chat_is_blocked(uuid,uuid)',
     'public.chat_is_room_member(uuid,uuid)', 'public.chat_can_read_room(uuid,uuid)',
     'public.chat_can_read_conversation(uuid,uuid)', 'public.chat_active_ban(uuid,uuid)', 'public.chat_require_user()',
     'public.chat_require_enabled(uuid)', 'public.chat_require_not_banned(uuid,uuid)',
     'public.chat_clean_text(text,integer)', 'public.chat_audit(uuid,text,text,text,text,jsonb)',
-    'public.chat_message_rows(uuid,uuid,uuid,timestamptz,integer)', 'public.chat_require_message_rate(uuid)',
+    'public.chat_message_rows(uuid,uuid,uuid,timestamptz,integer,uuid)', 'public.chat_require_message_rate(uuid)',
     'public.chat_require_staff()', 'public.chat_require_admin()', 'public.chat_require_reason(text)'];
 begin
   foreach f in array user_functions loop
@@ -1879,20 +1926,7 @@ drop policy if exists "chat_room_members: eigene" on public.chat_room_members;
 create policy "chat_room_members: eigene" on public.chat_room_members for select to authenticated
   using ((select public.chat_realtime_allowed()) and user_id = (select auth.uid()));
 
-do $$
-declare
-  t text;
-begin
-  if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
-    foreach t in array array['chat_messages', 'chat_reactions', 'chat_requests', 'chat_conversations', 'chat_room_members'] loop
-      if not exists (select 1 from pg_publication_tables p
-                      where p.pubname = 'supabase_realtime' and p.schemaname = 'public' and p.tablename = t) then
-        execute format('alter publication supabase_realtime add table public.%I', t);
-      end if;
-    end loop;
-  end if;
-end;
-$$;
+-- 020 veröffentlicht ausschließlich private, inhaltsfreie Änderungshinweise.
 
 -- -----------------------------------------------------------------------------
 -- 8) (bewusst leer) – kein pg_cron, keine automatische Löschfrist: Aufbewahrungsdauer ist eine
