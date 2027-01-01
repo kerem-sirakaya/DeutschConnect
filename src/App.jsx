@@ -4,6 +4,7 @@ import FeatureContent from './components/FeatureContent.jsx';
 import AppShell from './components/layout/AppShell.jsx';
 import AdminRoute from './components/admin/AdminRoute.jsx';
 import RequireAccount from './components/RequireAccount.jsx';
+import { useCommunity } from './state/CommunityContext.jsx';
 import HomePage from './pages/HomePage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import NotFoundPage from './pages/NotFoundPage.jsx';
@@ -49,6 +50,13 @@ const AdminEventFormPage = lazy(() => import('./pages/admin/AdminEventFormPage.j
 const AdminIdeasPage = lazy(() => import('./pages/admin/AdminIdeasPage.jsx'));
 // Chat-Moderation: nur für Moderator:innen/Admins – erst bei Bedarf laden. Rechte prüft die Datenbank.
 const ChatModerationPage = lazy(() => import('./pages/ChatModerationPage.jsx'));
+
+// Erst nach bestätigter Freigabe Detail-RPCs starten. Die Chatseite zeigt
+// den bestehenden Lade-, Fehler- oder Sperrhinweis auch bei Direktaufrufen.
+function ChatThread({ children }) {
+  const { enabled } = useCommunity();
+  return enabled ? children : <ChatPage />;
+}
 
 /** Leitet alte Links wie /games/chess auf /community/games/chess um (ersetzt den Verlaufseintrag). */
 function LegacyGameRedirect() {
@@ -105,8 +113,8 @@ export default function App() {
 
           {/* Chatroom (Migration 014) – aus, bis in der Datenbank eingeschaltet (chat_config.enabled) */}
           <Route path="chat" element={<ChatPage />} />
-          <Route path="chat/rooms/:roomId" element={<ChatRoomPage />} />
-          <Route path="chat/conversations/:conversationId" element={<ChatConversationPage />} />
+          <Route path="chat/rooms/:roomId" element={<ChatThread><ChatRoomPage /></ChatThread>} />
+          <Route path="chat/conversations/:conversationId" element={<ChatThread><ChatConversationPage /></ChatThread>} />
           <Route path="chat/moderation" element={<ChatModerationPage />} />
 
           <Route path="me" element={<MePage />} />

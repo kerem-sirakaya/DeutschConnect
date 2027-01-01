@@ -1,6 +1,6 @@
 # Connected – Staging sicher vorbereiten
 
-**Stand 01.01.2027.** Auf Staging sind 011, 012, 013, 017, 021, 014 und 020 installiert. Für aktuelle Freigabegrenzen siehe Phase 5 am Ende.
+**Stand 02.01.2027.** Auf Staging sind 011, 012, 013, 017, 021, 014 und 020 installiert. Für aktuelle Freigabegrenzen siehe Phase 5.1 am Ende.
 Nicht erneut ausführen. Die folgenden lokalen Prüfungen aus Phase 0 ändern keine Daten.
 Vor Schreibtests müssen die Umgebung, ausschließlich fiktive Testdaten und ein Wiederherstellungsweg bestätigt sein.
 
@@ -398,6 +398,23 @@ Die additive Migration `021_personalization.sql` ist auf Staging angewendet. Abh
 ## Phase 5 · Staging am 01.01.2027
 
 - [Netzdiagnose und alternative Hosts](REGIONAL_ACCESS.md), [Release und Rückkehr](RELEASE_3.md). Keine Migration, Änderung der Rollen, Auth-Konfiguration oder Produktivzugriffe. Der Pilot bleibt auf Lina und Mert beschränkt.
-- Das Formular ist aus. Auth meldete `disable_signup=false`. Eine serverseitige Registrierungssperre ist offen. Bis zur Klärung keine weitere Site freigeben. Keine Registrierung versucht.
+- Am 01.01. war das Formular aus, Auth meldete noch `disable_signup=false`. Korrektur und Nachweis in Phase 5.1.
 - Lokaler Preview-Build mit echtem Staging-Dienst in Chrome, Desktop 1366 und mobile Emulation 390. Login, geräteübergreifende Änderung und Rücknahme eines Fortschrittsschritts, private Profile, Fremdzugriffsschutz, Realtime-Hinweis, Zustellung, Lesestatus, Entfernung des Texts, Moderationssperren, Abmeldung mit Kanalabbau und Kontowechsel geprüft. Beim ersten Signaltest wurde der erwartete Zustand nicht rechtzeitig beobachtet. Nach bestätigter Verbindung waren Signal und gezielte Nachladung messbar.
 - Fiktive Chat-Testtexte entfernt. Löschmetadaten und Lesestatus bleiben systembedingt erhalten. Nachhilfe per API angelegt, angefragt, angenommen, geschlossen, für das zweite Konto verborgen und über das Eigentümerkonto entfernt. Projekt- und Eventlisten mit eingeschränkten Testfiltern geladen. Ungültige Beitrittsziele abgewiesen. Positive Teilnahme zuletzt in Phase 4 geprüft. Kein aktueller Test mit echten Schulprofilen oder als Moderator.
+
+## Phase 5.1 · Staging am 02.01.2027
+
+Der Projektverantwortliche hat [Allow new users to sign up](https://supabase.com/docs/guides/auth/general-configuration) auf Staging ausgeschaltet. Über den geprüften Staging-Endpunkt wurden folgende Ergebnisse bestätigt.
+
+| Prüfung | Ergebnis |
+|---|---|
+| Auth Settings | `disable_signup=true`, `external.anonymous_users=false`, `external.email=true` |
+| Direkter POST an `/auth/v1/signup` ohne Sitzung, fiktive E-Mail und Passwort | HTTP 422 mit `signup_disabled` |
+| Direkter POST ohne Sitzung und ohne Identität | HTTP 422 mit `anonymous_provider_disabled` |
+| Bestehende Konten | Lina und Mert konnten sich mit Passwort anmelden. Test-Sitzungen einzeln abgemeldet. |
+
+Keine neuen Konten. Ein beliebiger 4xx-Fehler, etwa `validation_failed`, wäre kein Nachweis der Sperre. Für die wiederkehrende Kontrolle nutzt `npm run check:region` nur die öffentlichen Auth-Einstellungen. Direkte Registrierungsversuche gehören nicht zum automatischen Netztest.
+
+Der authentifizierte Staging-API-Test prüfte je Konto die Personalisierung, die Ablehnung fremder Einstellungen, Nachhilfe- und Mitgliedschaftsabfragen, die Ablehnung eines fehlenden Projekts, den gemeinsamen Pilot-Chat, den Posteingang und abgewiesene Moderationsrechte. Keine aktive Projektmitgliedschaft vorhanden. Die letzten positiven Schreibtests aus den früheren Phasen gelten weiter. Ein neuer authentifizierter Test direkt in der Vercel-Preview steht wegen SSO und fehlender Browseranbindung aus.
+
+Browser-Fixtures prüfen beide Betriebsarten. Bei deaktiviertem Chat dürfen Projektmitglieder ihr Team sehen und austreten. Projektseiten und direkte Chatlinks fragen keine Chatlisten, Räume oder Gesprächsdetails ab. Rollen, Pilot und Datenbankschema bleiben unverändert. [Netztest für Kerem und Ege](REGIONAL_ACCESS.md) · [Erstfreigabe ohne Chat](RELEASE_3.md).

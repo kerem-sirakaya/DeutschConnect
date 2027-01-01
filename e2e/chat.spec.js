@@ -1,9 +1,32 @@
 import { test, expect, login, fitsViewport } from './fixtures.js';
+import de from '../src/locales/de.json' with { type: 'json' };
 
 const id = 'b0110000-a123-4000-8000-000000000002';
 const conversation = { id, other_name: 'Mert', can_write: true };
 const t = '2026-12-20T13:40:00Z';
 const message = i => ({ id: String(i), sender_name: 'Mert', body: 'Test ' + i, created_at: t });
+
+test('Chat off: deep links and project membership do not load chat data', async ({ page }) => {
+  const unexpected = [];
+  await page.route('**/rest/v1/rpc/chat_*', route => {
+    const rpc = new URL(route.request().url()).pathname.split('/').pop();
+    if (rpc === 'chat_status') return route.fulfill({ json: [{ enabled: false, role: 'user' }] });
+    unexpected.push(rpc);
+    return route.fulfill({ status: 400, json: { code: 'DC040' } });
+  });
+  await page.route('**/rpc/project_get_overview', route => route.fulfill({
+    json: [{ my_status: 'member', member_count: 1, is_owner: false }],
+  }));
+  await login(page, '/ideas/ae321000-a123-4000-8000-000000000001');
+  await expect(page.getByRole('heading', { name: de.projects.teamTitle, exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: de.projects.actions.leave })).toBeVisible();
+  for (const path of ['/chat', '/community/groups', '/chat/rooms/' + id, '/chat/conversations/' + id]) {
+    await page.goto(path);
+    await expect(page.getByText(de.chat.errors.disabled, { exact: true })).toBeVisible();
+    await expect(page.locator('#chat-input, .chat-signal, .chat-directory')).toHaveCount(0);
+  }
+  expect(unexpected).toEqual([]);
+});
 
 for (const width of [1280, 360]) {
   test('Chat layout, history cursor and retry at ' + width, async ({ page }) => {

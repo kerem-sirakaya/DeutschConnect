@@ -120,6 +120,20 @@ export async function inspectSite(host, read) {
   return front;
 }
 
+// A disabled anonymous provider alone does not close email registration.
+// Return booleans only. Never log the full Auth settings response.
+export function authChecks({ meta, body }) {
+  let settings;
+  if (meta.status === 200) {
+    try { settings = JSON.parse(body); } catch { /* An invalid response proves nothing. */ }
+  }
+  return {
+    signupDisabled: settings?.disable_signup === true,
+    anonymousDisabled: settings?.external?.anonymous_users === false,
+    emailLoginEnabled: settings?.external?.email === true,
+  };
+}
+
 async function main() {
   const host = previewHost(process.argv[2]);
   const report = { utc: new Date().toISOString(), host, dns: {} };
@@ -136,9 +150,7 @@ async function main() {
     const key = local.env.VITE_SUPABASE_PUBLISHABLE_KEY;
     assertProjectKey('staging', key);
     const auth = await request(api, '/auth/v1/settings', { key });
-    let signupDisabled;
-    try { signupDisabled = JSON.parse(auth.body).disable_signup === true; } catch { /* no JSON */ }
-    report.auth = { ...auth.meta, signupDisabled };
+    report.auth = { ...auth.meta, ...authChecks(auth) };
     report.rest = (await request(api, '/rest/v1/schools?select=id&limit=0', { key, method:'HEAD' })).meta;
     report.realtime = await heartbeat(key);
   }
@@ -148,10 +160,11 @@ async function main() {
     site.js.staging && !site.js.production && site.js.marker &&
     Object.values(site).filter(e => e.spa).length === 4;
   const backend = report.auth?.status === 200 && report.rest?.status === 200 && report.realtime === 'ok';
+  const restricted = report.auth?.signupDisabled && report.auth.anonymousDisabled;
   report.result = { site: ok ? 'ok' : sso ? 'SSO' : 'failed', backend: !report.auth ? 'unverified' : backend ? 'ok' : 'failed',
-    signupRestriction: report.auth?.signupDisabled === true ? 'ok' : 'check-required' };
+    signupRestriction: restricted ? 'ok' : 'check-required' };
   console.log(JSON.stringify(report, null, 2));
-  process.exitCode = !backend || (!ok && !sso) ? 1 : sso ? 2 : 0;
+  process.exitCode = !backend || !restricted || !report.auth.emailLoginEnabled || (!ok && !sso) ? 1 : sso ? 2 : 0;
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   main().catch(() => { console.error('Diagnose abgebrochen. Preview-URL und Node-Version prüfen.'); process.exitCode = 1; });

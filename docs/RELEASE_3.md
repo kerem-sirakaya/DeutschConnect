@@ -1,6 +1,26 @@
 # ConnectED 3.0 · Freigabe und Wiederanlauf
 
-**NO-GO für Produktion.** Stand 01.01.2027, Staging-Branch ab `b397f0d`. Dieser Plan führt keine SQL-Befehle aus. Keine Abfrage der produktiven Datenbank oder der produktiven Website. [Staging-Protokoll](STAGING_RUNBOOK.md) und [Netztests](REGIONAL_ACCESS.md) getrennt beurteilen.
+**NO-GO für Produktion.** Stand 02.01.2027. Dieser Plan führt keine SQL-Befehle aus. Keine Abfrage der produktiven Datenbank oder der produktiven Website. [Staging-Protokoll](STAGING_RUNBOOK.md) und [Netztests](REGIONAL_ACCESS.md) getrennt beurteilen.
+
+## Entscheidung für den ersten Schulbetrieb
+
+Ein begrenzter Start **ohne Chat** ist technisch sinnvoll. Nach den Freigaben zunächst nur den vereinbarten Teilnehmerkreis zulassen. Projektanfragen, Mitgliedschaften, Eventanmeldungen, Nachhilfe, Merklisten und deren Benachrichtigungen bleiben ohne Chat nutzbar. Keine Direktnachrichten, Gruppenräume oder Chat-Anfragen. Den eingeschränkten Umfang vorab erklären. Keine Erweiterung auf weitere Konten, bis die Zugriffs- und Wiederanlaufprüfungen bestanden sind.
+
+- Vor der Freigabe den authentifizierten Test auf der geschützten Preview und den [Mobiltest in der Türkei](REGIONAL_ACCESS.md) abschließen. Für einen positiven Projekttest ein freigegebenes fiktives Projekt verwenden. Den Chat-Pilot auf Staging unverändert lassen.
+- Erst mit separater Produktionsfreigabe den tatsächlichen Katalog mit dem Inventar vergleichen, Wiederherstellung bestätigen und nur fehlende kompatible Stufen installieren. Für die vollständigen Live-Hinweise auch bei ausgeschaltetem Chat 014 und 020 einplanen. 020 benötigt die Chat-Objekte und liefert zugleich die Signale für Projekte, Nachhilfe und Personalisierung. Bei fehlender Genehmigung für diese Objekte die Freigabe anhalten.
+- In der isolierten Generalprobe nach 014 und erneut nach 020 die nachstehende reine Leseprüfung als berechtigter Betreiber durchführen. Beide Ergebnisse müssen wahr sein. In der aktiven Staging-Pilotkonfiguration wäre das absichtlich nicht der Fall.
+
+```sql
+select exists (
+  select 1 from public.chat_config
+  where id = 1 and enabled is false
+    and cardinality(pilot_users) = 0 and pilot_reviewer is null
+) as chat_off,
+not exists (select 1 from public.chat_moderators) as no_staff_override;
+```
+
+- In der Generalprobe mit regulärem fiktivem Konto muss `chat_status()` deaktiviert und Rolle `user` melden. `chat_list_rooms()` muss mit `DC040` scheitern, Moderationszugriff mit `42501`. Bei direkten Chatlinks nur den Sperrhinweis anzeigen. Projektteam und Austrittsaktion müssen erhalten bleiben. Prüfen, dass ein Kontowechsel keine fremden Benachrichtigungen zeigt und kein Chat-Inhalt über Realtime geliefert wird.
+- Die schulischen Entscheidungen speziell zu Chatmoderation, Kontakt und Aufbewahrung sind Vorbedingungen für eine **spätere Chat-Freischaltung**. Für den ersten Start bleiben schulische Freigaben für die tatsächlich genutzten Module, Zugangsbeschränkung, Datenschutz und Störungsbehandlung erforderlich. Bestätigte Staging-Einstellungen sind kein Nachweis für Produktion.
 
 ## Softwarestand und Inventar
 

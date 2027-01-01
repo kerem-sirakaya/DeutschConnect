@@ -1,6 +1,23 @@
 # ConnectED in Ankara und Deutschland
 
-Stand 01.01.2027 · Staging · [Release-Freigabe](RELEASE_3.md)
+Stand 02.01.2027 · Staging · [Release-Freigabe](RELEASE_3.md)
+
+## Kurztest für Kerem und Ege in der Türkei
+
+Testet gemeinsam alle vier Kombinationen mit derselben [geschützten Staging-Preview](https://connected-git-feat-connected-3-interactions-kerem-sirakaya.vercel.app/). Das Projektteam bestätigt vorher den Commit und den Zugang. Während des Tests keinen neuen Build starten. Wer welches Gerät übernimmt, könnt ihr tauschen.
+
+| Test | WLAN | Mobile Daten |
+|---|---|---|
+| Kerem · iPhone mit Safari | offen | offen |
+| Ege · Android mit Chrome | offen | offen |
+
+1. Verwendet eure normalen, erlaubten Anschlüsse. Im WLAN prüfen, dass das Gerät wirklich WLAN nutzt. Für den Mobiltest WLAN ausschalten. Bei Sperrhinweis oder Zertifikatswarnung abbrechen und die zuständige IT informieren. Keine Umgehung versuchen.
+2. Öffnet die Preview und ladet sie neu. Bei Vercel-Login ohne eigene Berechtigung **SSO** eintragen und aufhören. Mit Zugang muss **STG** oder **STAGING** sichtbar sein. Fehlt die Kennzeichnung, nicht anmelden.
+3. Öffnet direkt [Login](https://connected-git-feat-connected-3-interactions-kerem-sirakaya.vercel.app/login) und [Community](https://connected-git-feat-connected-3-interactions-kerem-sirakaya.vercel.app/community). Neu laden und Navigation antippen. Prüft, ob die App reagiert und keine öffentliche Registrierung anbietet.
+4. Nur mit zugewiesenem Testkonto anmelden. Mein Bereich, Benachrichtigungen, Nachhilfe und Projekte öffnen. Bei einem Fehler nur den Schritt und Fehlercode notieren. Abmelden. Kein eigenes Konto anlegen.
+5. Für jede Tabellenzelle getrennt melden, z. B. `Datum/Uhrzeit TRT | Stadt | Gerät/Browser | WLAN oder Mobilfunk | Seite | Login | Daten | Fehlercode`. Fehlende Tests als offen markieren. Keine Zugangsdaten, IPs, Nachrichten, Token-Links oder Kontoscreenshots teilen.
+
+Für die Freigabe müssen alle vier Kombinationen die App samt Daten laden. Ein SSO-Hinweis bestätigt nur den Zugriffsschutz. Bei Ausfällen das Ergebnis mit dem gleichen Commit an einem genehmigten Kontrollanschluss vergleichen.
 
 ## Was wir wissen
 
@@ -17,23 +34,15 @@ Messung 17:22 UTC mit `npm run check:region` auf dem Feature-Branch vor dem Push
 
 Das sind Einzelmessungen. Die Edge-Kürzel deuten auf Paris hin, sie lokalisieren weder Nutzer noch Datenbank. Die Antworten belegen keinen nativen IPv6-Pfad. Bei fehlendem AAAA auf einem Anschluss kann ein anderer Resolver andere Antworten liefern. Ein IPv6-only-Netz braucht für reine IPv4-Ziele funktionierende Übersetzung. Ein 302 zum Zugriffsschutz ist eine gültige HTTPS-Antwort, aber kein erfolgreicher Seitenaufruf.
 
-**Wichtig für Staging.** Die App setzt `VITE_ENABLE_SIGNUP=false`. Auth meldete bei aktiver E-Mail-Anmeldung `disable_signup=false`. Es gab keinen Registrierungsversuch. Eventuelle zusätzliche serverseitige Regeln sind unbestätigt. Vor weiterer Freigabe muss der Projektverantwortliche in **Staging** neue Registrierungen sperren bzw. eine wirksame serverseitige Beschränkung nachweisen. Keine Zugangsdaten per Chat weitergeben.
+**Staging am 02.01.2027.** Die ursprünglich offene Anmeldung neuer Konten wurde in Supabase gesperrt. E-Mail-Login bleibt möglich. Beide direkten Registrierungsversuche wurden serverseitig abgelehnt. [Prüfprotokoll](STAGING_RUNBOOK.md#phase-51--staging-am-02012027).
 
 [İFÖD dokumentiert für vercel.app eine BTK-Entscheidung vom 27.03.2024](https://ifade.org.tr/engelliweb/vercel-erisime-engellendi-2/) und [eine frühere vom 06.12.2023](https://ifade.org.tr/engelliweb/vercel-erisime-engellendi/). Auch [netlify.app](https://ifade.org.tr/engelliweb/netlify-erisime-engellendi/) und [pages.dev](https://ifade.org.tr/engelliweb/cloudflare-pages-erisime-engellendi-2/) waren betroffen. Das belegt ein gemeinsames Risiko bei Anbieter-Domains. Aktuelle Geltung, Ursache eines konkreten Fehlers und Anschluss des Betroffenen sind offen. [Supabase beschreibt vergleichbare Netzprobleme](https://supabase.com/blog/navigating-regional-network-blocks) ohne damit einen Ausfall dieses Projekts in der Türkei zu belegen.
 
 Ein Abbruch vor dem ersten HTTP-Dokument liegt vor dem Start von React. Mögliche Ursachen sind lokale Namensauflösung, Schulfilter, TLS-Inspektion, Zertifikatskette oder Gerätezeit, Routing oder eine regionale Beschränkung. Lädt die Seite, aber die Anmeldung scheitert, zuerst Auth, anschließend REST und WSS getrennt beurteilen. Ein Wechsel der Frontend-Domain ändert weder zwingend das CDN-Netz noch den Supabase-Endpunkt.
 
-## Kurzer Test für freigegebene Teilnehmende
-
-1. Nur nach Freigabe durch Schule und Projektteam im normalen Netz testen. Bei einer Sperrmeldung abbrechen, zuständige IT informieren. Keine DNS-Änderung, Proxys oder Umgehung. Zertifikatswarnungen niemals bestätigen.
-2. [Geschützte Vorschau](https://connected-git-feat-connected-3-interactions-kerem-sirakaya.vercel.app) in Safari auf iOS oder Chrome auf Android öffnen. Erscheint Vercel-Anmeldung, ist der Zugriff geschützt. Ohne eigene Berechtigung hier aufhören.
-3. Mit Berechtigung auf **STAGING** achten. `/login`, `/reset-password` ohne Token und `/community` direkt öffnen und neu laden. Die App muss reagieren, Schriften und Navigation müssen funktionieren. Bei fehlender Kennzeichnung abbrechen.
-4. Nur für autorisierte Tester mit eigenen fiktiven Konten: anmelden, Benachrichtigungen öffnen, Profilfortschritt ändern und auf zweitem Gerät prüfen, zurücksetzen. Nur im Zweierpilot eine Testnachricht austauschen. Nach kurzer Unterbrechung auf demselben Netz erneut prüfen und abmelden.
-5. Nur Datum/Uhrzeit mit Zeitzone, Stadt, Netztyp, optional Anbieter, OS/Browser, Testschritt, HTTP- oder Browserfehlercode und Ergebnis melden. Keine vollständigen Links mit Parametern, Screenshots von Konten, Netzwerkmitschnitte, IPs oder Tokens. IT vergleicht denselben Commit möglichst zeitgleich an zugelassenen Schul- und Mobilanschlüssen in Ankara und einem deutschen Kontrollanschluss.
-
 ### Technische Diagnose für das Team
 
-Node laut `.nvmrc` und `npm ci`. `npm run check:region` nutzt ausschließlich obigen Branch-Alias und den festen Staging-Host. Kein Redirect, Login oder Kanalbeitritt. DNS über Windows und DNS-Abfragen, TLS je angebotener Adressfamilie und fünf HTTP-Pfade. Bei freiem Zugriff prüft es den SPA-Einstieg, JS-MIME, Startdateien und Projektmarker. Für Auth/REST/Realtime ist die geprüfte lokale Staging-Datei erforderlich. Exit 0 bedeutet Transport und SPA ok, 2 bedeutet Backend erreichbar und Frontend hinter SSO, 1 bedeutet Fehler oder unvollständige Prüfung. `signupRestriction` unabhängig davon prüfen. Ein Heartbeat prüft keine RLS-Zustellung.
+Node laut `.nvmrc` und `npm ci`. `npm run check:region` nutzt ausschließlich obigen Branch-Alias und den festen Staging-Host. Kein Redirect, Login oder Kanalbeitritt. DNS über Windows und DNS-Abfragen, TLS je angebotener Adressfamilie und fünf HTTP-Pfade. Bei freiem Zugriff prüft es den SPA-Einstieg, JS-MIME, Startdateien und Projektmarker. Für Auth/REST/Realtime ist die geprüfte lokale Staging-Datei erforderlich. Exit 0 bedeutet Transport und SPA ok, 2 bedeutet Backend erreichbar und Frontend hinter SSO. Beide Ergebnisse erfordern gesperrte Registrierung, deaktivierte anonyme Konten und aktivierten E-Mail-Login. Exit 1 bedeutet Abweichung oder unvollständige Prüfung. Ein Heartbeat prüft keine RLS-Zustellung.
 
 | Beobachtung | Nächster erlaubter Prüfschritt |
 |---|---|

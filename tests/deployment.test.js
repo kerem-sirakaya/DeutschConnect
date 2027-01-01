@@ -5,7 +5,7 @@ import { assertProjectKey, portableConfig } from '../scripts/deploymentEnv.mjs';
 import { vercelBuildConfig } from '../scripts/vercelEnv.mjs';
 import { STAGING_URL } from '../scripts/stagingEnv.mjs';
 import { APPROVED_PUBLIC_HOST } from '../scripts/publicEnv.mjs';
-import { inspectSite, previewHost } from '../scripts/regionCheck.mjs';
+import { authChecks, inspectSite, previewHost } from '../scripts/regionCheck.mjs';
 import { liveRefresh } from '../src/lib/liveRefresh.js';
 
 const branch = 'feat/connected-3-interactions';
@@ -49,6 +49,18 @@ test('Alternative staging providers publish a separate SPA directory', () => {
   assert.deepEqual(hosting.rewrites, [{ source: '**', destination: '/index.html' }]);
   assert.match(read('netlify.toml'), /npm run build:portable"\s+publish = "dist-staging"/);
   assert.match(read('netlify.toml'), /from = "\/\*"\s+to = "\/index.html"\s+status = 200/);
+});
+
+test('Auth probe distinguishes public signup, anonymous users and email login', () => {
+  const settings = { disable_signup: true, external: { email: true, anonymous_users: false } };
+  const probe = (patch, status = 200) => authChecks({ meta: { status }, body: JSON.stringify({ ...settings, ...patch }) });
+  assert.deepEqual(probe({ extra: 'ignored' }), { signupDisabled: true, anonymousDisabled: true, emailLoginEnabled: true });
+  assert.equal(probe({ disable_signup: false }).signupDisabled, false);
+  assert.equal(probe({ external: { anonymous_users: true } }).anonymousDisabled, false);
+  assert.equal(probe({ external: { email: false } }).emailLoginEnabled, false);
+  assert.equal(probe({ external: {} }).anonymousDisabled, false);
+  assert.equal(probe({}, 403).signupDisabled, false);
+  assert.equal(authChecks({ meta: { status: 200 }, body: '<html>' }).signupDisabled, false);
 });
 
 test('Regional probe only accepts the branch, never follows SSO, checks links and preloads', async () => {
