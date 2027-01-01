@@ -27,7 +27,7 @@ jobs:
     # Keine Secrets, kein Deployment und kein Upload des Test-Bundles.
     env:
       VITE_SUPABASE_URL: https://ycyqdqmiawhzzrduxupe.supabase.co
-      VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_TESTWERT
+      VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_TESTWERT_______________________
       VITE_ENABLE_SIGNUP: 'false'
 
     steps:

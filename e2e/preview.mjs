@@ -16,7 +16,7 @@ export default async function startPreview(config) {
 
   try {
     process.env.VITE_SUPABASE_URL = `https://${APPROVED_PUBLIC_HOST}`;
-    process.env.VITE_SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_TESTWERT';
+    process.env.VITE_SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_TESTWERT_______________________';
     process.env.VITE_ENABLE_SIGNUP = 'true';
     await build({ mode: 'public', logLevel: 'warn', build: { outDir, emptyOutDir: false } });
     server = await preview({

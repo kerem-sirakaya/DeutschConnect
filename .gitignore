@@ -142,3 +142,8 @@ dist
 .npm-cache/
 .playwright-browsers/
 test-results/
+
+dist-staging/
+.netlify/
+.firebase/
+.wrangler/

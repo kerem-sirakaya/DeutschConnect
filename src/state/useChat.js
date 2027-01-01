@@ -28,7 +28,19 @@ const useChatRemote = (load, deps) => useRemote(load, () => null, deps, chatErro
 
 export function useChatStatus() {
   const { user } = useAppState();
-  return useChatRemote(fetchChatStatus, [user.id]);
+  const result = useChatRemote(fetchChatStatus, [user.id]);
+  // The channel cannot reconnect by itself when the initial capability check failed.
+  useEffect(() => {
+    if (result.status !== 'error') return;
+    const retry = () => { if (!document.hidden && navigator.onLine) result.reload(); };
+    window.addEventListener('online', retry);
+    document.addEventListener('visibilitychange', retry);
+    return () => {
+      window.removeEventListener('online', retry);
+      document.removeEventListener('visibilitychange', retry);
+    };
+  }, [result.status, result.reload]);
+  return result;
 }
 
 /**
@@ -66,13 +78,13 @@ export function useChatRoom(roomId) {
   return { detail, messages, members, live, markDisplayed };
 }
 
-export function useChatConversations(enabled = true) {
+export function useChatConversations(enabled = true, { includeRequests = true } = {}) {
   const { user, mode } = useAppState();
   const conversations = useChatRemote(enabled ? fetchConversations : async () => [], [user.id, enabled]);
-  const requests = useChatRemote(enabled ? fetchRequests : async () => [], [user.id, enabled]);
+  const requests = useChatRemote(enabled && includeRequests ? fetchRequests : async () => [], [user.id, enabled, includeRequests]);
   useChatUpdates(() => {
       conversations.reload();
-      requests.reload();
+      if (includeRequests) requests.reload();
     },
     enabled && mode === 'account',
   );

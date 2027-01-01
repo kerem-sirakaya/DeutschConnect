@@ -51,14 +51,18 @@ function AccountActivity({ children }) {
       ? { ...prev, ...patch } : prev);
   }, [changes]);
 
-  function refresh() {
+  function refreshLive({ groups, activity }) {
     if (busy) return;
     sync.refresh();
-    eventsLoad.reload();
-    ideasLoad.reload();
-    memberships.reload();
-    tutoring.reload();
+    if (groups) {
+      eventsLoad.reload();
+      ideasLoad.reload();
+      memberships.reload();
+    }
+    // Both preference and tutoring changes currently use the 'activity' signal.
+    if (activity) tutoring.reload();
   }
+  function refresh() { refreshLive({ groups: true, activity: true }); }
   function toggle(field, id) {
     sync.change(field, [id], !prefs[field].includes(id));
   }
@@ -68,7 +72,7 @@ function AccountActivity({ children }) {
   }
   const deviceHint = temporary ? 'pulse.temporary' : local ? 'pulse.device' : 'pulse.synced';
   return (
-    <Activity.Provider value={{ prefs, toggle, markRead, temporary, feed, ready, loading, refresh, busy, memberships,
+    <Activity.Provider value={{ prefs, toggle, markRead, temporary, feed, ready, loading, refresh, refreshLive, busy, memberships,
       now, deviceHint, declined: signals.filter(s => s.kind === 'declined').map(s => s.idea.id), syncStatus: sync.status, reloadPreferences: sync.refresh }}>
       {sync.status === 'offline' && (
         <div className="notice notice--info sync-status" role="status">

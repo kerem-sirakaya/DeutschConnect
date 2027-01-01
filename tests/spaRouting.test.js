@@ -11,6 +11,7 @@ import { APPROVED_PUBLIC_HOST } from '../scripts/publicEnv.mjs';
 const root = fileURLToPath(new URL('..', import.meta.url));
 const paths = [
   'login', 'register', 'forgot-password', 'reset-password',
+  'community', 'me/notifications', 'chat', 'chat/conversations/:conversationId',
   'events', 'events/:eventId', 'community/games', 'community/games/chess',
 ];
 
@@ -40,7 +41,7 @@ test('Direkte HTTP-Aufrufe im Public-Build liefern index.html und ein echtes JS-
     env: {
       ...process.env,
       VITE_SUPABASE_URL: `https://${APPROVED_PUBLIC_HOST}`,
-      VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_TESTWERT',
+      VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_TESTWERT_______________________',
       VITE_ENABLE_SIGNUP: 'false',
     },
   });

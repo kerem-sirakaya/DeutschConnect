@@ -101,7 +101,7 @@ function withEnv(values, fn) {
 }
 const GOOD = {
   VITE_SUPABASE_URL: `https://${APPROVED_PUBLIC_HOST}`,
-  VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_TESTWERT',
+  VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_TESTWERT_______________________',
   VITE_ENABLE_SIGNUP: 'true',
 };
 const quiet = (fn) => {
@@ -124,7 +124,7 @@ test('npm run dev (Modus development): freigegebenes Projekt, kein STAGING-Kennz
 
 test('npm run dev bricht ab: altes Live-Projekt, anderes Projekt, fehlender Key, unbekannter Modus', () => {
   const live = { ...GOOD, VITE_SUPABASE_URL: `https://${FORBIDDEN_PROJECT_REFS[0]}.supabase.co` };
-  assert.throws(() => withEnv(live, () => viteConfig({ command: 'serve', mode: 'development' })), /ALTE LIVE/);
+  assert.throws(() => withEnv(live, () => viteConfig({ command: 'serve', mode: 'development' })), /Staging/);
   const other = { ...GOOD, VITE_SUPABASE_URL: 'https://abcdefghijabcdefghij.supabase.co' };
   assert.throws(() => withEnv(other, () => viteConfig({ command: 'serve', mode: 'development' })), /nicht das freigegebene/);
   const { VITE_SUPABASE_PUBLISHABLE_KEY, ...noKey } = GOOD;

@@ -59,3 +59,25 @@ test('Dashboard layouts remain usable from laptop widths to large desktops', asy
     }
   }
 });
+
+test('Community retries the initial chat check after reconnect', async ({ page }) => {
+  let offline = true;
+  let attempts = 0;
+  await page.route('**/rest/v1/rpc/chat_status', route => {
+    attempts++;
+    return offline ? route.fulfill({ status: 503, json: { code: 'offline' } })
+      : route.fulfill({ json: [{ enabled: true }] });
+  });
+  await page.route('**/rest/v1/rpc/chat_inbox_state', route => route.fulfill({
+    json: [{ room_id: 'b0110000-a123-4000-8000-000000000001', has_unread: true }],
+  }));
+  await login(page, '/community/people');
+  await expect.poll(() => attempts).toBeGreaterThan(0);
+  const badge = page.locator('.main-nav--top .chat-signal');
+  await expect(badge).toHaveCount(0);
+  offline = false;
+  await expect(async () => {
+    await page.evaluate(() => window.dispatchEvent(new Event('online')));
+    await expect(badge).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 8000 });
+});

@@ -1,6 +1,6 @@
 # Connected – Staging sicher vorbereiten
 
-**Stand 30.12.2026.** Auf Staging sind 011, 012, 013 und 017 installiert und geprüft.
+**Stand 01.01.2027.** Auf Staging sind 011, 012, 013, 017, 021, 014 und 020 installiert. Für aktuelle Freigabegrenzen siehe Phase 5 am Ende.
 Nicht erneut ausführen. Die folgenden lokalen Prüfungen aus Phase 0 ändern keine Daten.
 Vor Schreibtests müssen die Umgebung, ausschließlich fiktive Testdaten und ein Wiederherstellungsweg bestätigt sein.
 
@@ -45,7 +45,7 @@ muss mit `VERCEL_ENV` übereinstimmen. Andere oder fehlende Ziele brechen den Bu
 Die drei VITE-Werte getrennt je Umgebung prüfen, einschließlich branchspezifischer und geteilter
 Variablen. Keine gemeinsamen Zugangsdaten über „All Environments“. Weder `DC_STAGING_ENV_FILE`
 noch `VITE_DC_TARGET` im Deployment setzen. Die Builds nutzen keine lokalen Env-Dateien.
-Die Formatprüfung kann die Zugehörigkeit eines Publishable Keys zu einem Projekt nicht belegen.
+Beim Build wird zusätzlich der Fingerabdruck des bekannten Staging-Keys geprüft. Die Zugehörigkeit des Produktions-Keys separat bestätigen.
 Beide Werte vertraulich mit den jeweiligen Supabase-Projekteinstellungen abgleichen.
 Das Signup-Flag steuert das Formular. Die Auth-Einstellungen in Supabase bleiben unverändert.
 
@@ -294,7 +294,7 @@ vier Migrationen und spätere Änderungen zurücksetzen und braucht eine eigene 
 | C | ERS | Außenstehende:r (sieht keine Namen) |
 | Admin | beliebig | gibt Test-Idee frei |
 
-**Konten nur über die App registrieren** (`npm run dev:staging` → „Registrieren“), **nicht** im Dashboard über
+**Historischer Ablauf, aktuell gesperrt. Ausschließlich die vorhandenen fiktiven Konten verwenden.** Für eine spätere separate Freigabe galt, Konten über die App zu registrieren (`npm run dev:staging` → „Registrieren“), **nicht** im Dashboard über
 „Add user“: Der Anmelde-Trigger aus 001 braucht Vorname und Schule aus dem Registrierungsformular. Ohne diese Angaben
 scheitert das Anlegen mit „Database error creating new user“ (Schule ist Pflichtfeld).
 
@@ -394,3 +394,10 @@ Die additive Migration `021_personalization.sql` ist auf Staging angewendet. Abh
 - Pilot auf Lina und Mert beschränkt. Keine Vollmoderation vergeben. Ein verifizierter Staging-Admin hat ausschließlich die widerrufbare Rolle `reviewer`. Die neue Rolle wurde im Restore gegen fremde Fälle, Nachbarnachrichten, Löschversuche und Widerruf geprüft. Keine Anmeldung als echte Adminperson. Siehe [Chatbetrieb und Abschaltung](CHATROOM.md).
 - Getrennte Chrome-Kontexte mit dem Staging-Build und echtem Auth, PostgREST und Realtime. Geprüft wurden Kontaktfreigabe und Rücknahme, eindeutiges Senden, Geräteabgleich, Wiederverbindung, Projektanfrage und Beitritt, Austritt mit sofortigem Zugriffsverlust, Eventzugang, Meldung, Blockierung, Abmeldung und Kontowechsel. Nach Austritt verweigert PostgREST den Direktaufruf des Raums mit P0002 sowie Verlauf und Mitglieder mit DC042.
 - Vor einer Schulerweiterung müssen Zuständigkeiten, Reaktionszeiten, Aufbewahrung, Eskalationsweg und Datenschutzfreigabe geklärt sein. Der Pilot begründet keine Produktionsfreigabe.
+
+## Phase 5 · Staging am 01.01.2027
+
+- [Netzdiagnose und alternative Hosts](REGIONAL_ACCESS.md), [Release und Rückkehr](RELEASE_3.md). Keine Migration, Änderung der Rollen, Auth-Konfiguration oder Produktivzugriffe. Der Pilot bleibt auf Lina und Mert beschränkt.
+- Das Formular ist aus. Auth meldete `disable_signup=false`. Eine serverseitige Registrierungssperre ist offen. Bis zur Klärung keine weitere Site freigeben. Keine Registrierung versucht.
+- Lokaler Preview-Build mit echtem Staging-Dienst in Chrome, Desktop 1366 und mobile Emulation 390. Login, geräteübergreifende Änderung und Rücknahme eines Fortschrittsschritts, private Profile, Fremdzugriffsschutz, Realtime-Hinweis, Zustellung, Lesestatus, Entfernung des Texts, Moderationssperren, Abmeldung mit Kanalabbau und Kontowechsel geprüft. Beim ersten Signaltest wurde der erwartete Zustand nicht rechtzeitig beobachtet. Nach bestätigter Verbindung waren Signal und gezielte Nachladung messbar.
+- Fiktive Chat-Testtexte entfernt. Löschmetadaten und Lesestatus bleiben systembedingt erhalten. Nachhilfe per API angelegt, angefragt, angenommen, geschlossen, für das zweite Konto verborgen und über das Eigentümerkonto entfernt. Projekt- und Eventlisten mit eingeschränkten Testfiltern geladen. Ungültige Beitrittsziele abgewiesen. Positive Teilnahme zuletzt in Phase 4 geprüft. Kein aktueller Test mit echten Schulprofilen oder als Moderator.

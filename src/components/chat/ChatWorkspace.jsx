@@ -18,7 +18,7 @@ function Directory() {
   const { t, language } = useI18n();
   const { inbox } = useCommunity();
   const rooms = useChatRooms({ live: true });
-  const { conversations } = useChatConversations();
+  const { conversations } = useChatConversations(true, { includeRequests: false });
   const [query, setQuery] = useState('');
   const entries = [
     ...(conversations.data ?? []).map(c => ({

@@ -1,4 +1,4 @@
-// Öffentlicher Build (npm run build = build:public): nur das freigegebene Supabase-Projekt, nie das alte Live-Projekt.
+// Öffentlicher Build (npm run build = build:public): nur das freigegebene Supabase-Projekt, nie Staging.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -18,7 +18,7 @@ import {
 // Fiktive Werte – keine echten Keys im Test
 const GOOD = {
   VITE_SUPABASE_URL: `https://${APPROVED_PUBLIC_HOST}`,
-  VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_TESTWERT',
+  VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_TESTWERT_______________________',
   VITE_ENABLE_SIGNUP: 'true',
 };
 const LIVE_URL = `https://${FORBIDDEN_PROJECT_REFS[0]}.supabase.co`;
@@ -43,10 +43,10 @@ test('Abbruch: fehlende URL oder fehlender Key', () => {
   assert.equal(checkPublicEnv({}).ok, false);
 });
 
-test('Abbruch: altes Live-Projekt', () => {
+test('Abbruch: Staging', () => {
   const report = checkPublicEnv({ ...GOOD, VITE_SUPABASE_URL: LIVE_URL });
   assert.equal(report.ok, false);
-  assert.match(report.problems.join(' '), /ALTE LIVE/);
+  assert.match(report.problems.join(' '), /Staging/);
 });
 
 test('Abbruch: jedes andere Projekt, http statt https, ähnliche Hosts', () => {
@@ -72,22 +72,21 @@ test('VITE_ENABLE_SIGNUP: Pflicht, nur true/false – keine stille Voreinstellun
   const { VITE_ENABLE_SIGNUP, ...withoutSignup } = GOOD;
   const missing = checkPublicEnv(withoutSignup);
   assert.equal(missing.ok, false);
-  assert.match(missing.problems.join(' '), /VITE_ENABLE_SIGNUP fehlt/);
+  assert.match(missing.problems.join(' '), /VITE_ENABLE_SIGNUP/);
   assert.equal(checkPublicEnv({ ...GOOD, VITE_ENABLE_SIGNUP: 'false' }).env.VITE_ENABLE_SIGNUP, 'false');
 });
 
-test('Quelle: Umgebungsvariablen vor .env.staging.local – .env.local wird nie gelesen', () => {
+test('Quelle: nur Prozesswerte, auch lokal keine Env-Dateien', () => {
   const dir = mkdtempSync(join(tmpdir(), 'connected-public-'));
   // .env.local (alt: Live) liegt daneben und darf NICHT benutzt werden
   writeFileSync(join(dir, '.env.local'), `VITE_SUPABASE_URL=${LIVE_URL}\nVITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_LIVE\n`);
   const missing = loadPublicEnv(dir, {});
   assert.equal(missing.ok, false);
-  assert.match(missing.problems.join(' '), /\.env\.staging\.local/);
 
   writeFileSync(join(dir, '.env.staging.local'), Object.entries(GOOD).map(([k, v]) => `${k}=${v}`).join('\n'));
   const fromFile = loadPublicEnv(dir, {});
-  assert.equal(fromFile.ok, true);
-  assert.equal(fromFile.source, '.env.staging.local');
+  assert.equal(fromFile.ok, false);
+  assert.equal(fromFile.source, 'environment');
 
   const fromEnvironment = loadPublicEnv(dir, { ...GOOD, VITE_ENABLE_SIGNUP: 'false' });
   assert.equal(fromEnvironment.ok, true);

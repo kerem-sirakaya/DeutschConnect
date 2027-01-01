@@ -1,24 +1,20 @@
-# Öffentlicher Build und Passwort-Wiederherstellung (Phase 2A / 2A.1)
+# Öffentlicher Build und Passwort-Wiederherstellung
 
-Stand: 2026-11-11 · Branch `integration-v1`
-
-## Entscheidung
-
-Die öffentliche Connect/ED-Website nutzt das **bisherige Staging-Supabase-Projekt**
-(`ycyqdqmiawhzzrduxupe.supabase.co`). Das alte Live-Projekt wird nicht verwendet und nicht verändert.
+Produktion ist ausschließlich `ycyqdqmiawhzzrduxupe`, Staging ausschließlich `zjwygmvzezjofoxaofhv`.
+Für Tests nur Staging verwenden. Vercel nutzt `npm run build:vercel`. Für weitere Anbieter gilt [Regionaler Betrieb](REGIONAL_ACCESS.md), für die Freigabe [Release 3.0](RELEASE_3.md). Frühere Prüfberichte weiter unten sind historisch.
 
 ## Befehle
 
 | Befehl | Zweck | Supabase-Projekt | STAGING-Kennzeichen |
 |---|---|---|---|
-| `npm run build` | **Öffentlicher Build** nach `dist/` (Standard, auch für Hoster) | nur `ycyqdqmiawhzzrduxupe` | nein |
+| `npm run build` | **Öffentlicher Build** nach `dist/` (lokal) | nur `ycyqdqmiawhzzrduxupe` | nein |
 | `npm run build:public` | gleicher Build (Alias) | nur `ycyqdqmiawhzzrduxupe` | nein |
 | `npm run check:public` | Prüft die Werte vorab (gibt nur Host und Quelle aus, nie den Key) | – | – |
 | `npm run dev` | Entwicklung: normale Connect/ED-Oberfläche, gleiche Prüfung wie der öffentliche Build | nur `ycyqdqmiawhzzrduxupe` | nein (Hinweis im Terminal) |
 | `npm run dev:staging` / `npm run check:staging` | Entwicklung/Test zur Diagnose (unverändert) | Staging | ja |
-| `vite build` ohne `--mode` | **wird abgelehnt** (würde `.env.local` = altes Live-Projekt laden) | – | – |
+| `vite build` ohne `--mode` | **wird abgelehnt** (würde `.env.local` = unbekanntes Ziel laden) | – | – |
 
-Es gibt keinen Build-Befehl mehr, der `.env.local` (altes Live-Projekt) verwendet.
+Es gibt keinen Build-Befehl mehr, der `.env.local` (unbekanntes Ziel) verwendet.
 `npm run dev` und `npx vite` laden `.env.local` **nicht** mehr (seit der Bereinigung am 2026-11-11). Jeder andere
 Modus ohne Prüfung wird abgelehnt.
 
@@ -30,11 +26,10 @@ nur Umgebungsvariablen, **alle drei Pflicht**, keine Datei als Ersatz:
 | Variable | Wert |
 |---|---|
 | `VITE_SUPABASE_URL` | `https://ycyqdqmiawhzzrduxupe.supabase.co` |
-| `VITE_SUPABASE_PUBLISHABLE_KEY` | publishable Key des Staging-Projekts (`sb_publishable_…`) |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` | publishable Key des Produktionsprojekts (`sb_publishable_…`) |
 | `VITE_ENABLE_SIGNUP` | ausdrücklich `true` oder `false` (Registrierungsformular sichtbar?) |
 
-**Lokal:** Umgebungsvariablen, falls URL oder Key gesetzt sind – sonst die Datei `.env.staging.local`
-(wie bei `npm run dev:staging`). Auch dort muss `VITE_ENABLE_SIGNUP` ausdrücklich stehen.
+Auch lokal für Public nur diese drei Prozesswerte. `.env.staging.local` ist ausschließlich für Staging.
 
 `.env.local` wird beim Bauen **nie** gelesen (Vite bekommt einen leeren `envDir`).
 
@@ -44,13 +39,13 @@ Vor dem Bauen (`scripts/publicEnv.mjs`):
 
 - URL, publishable Key oder `VITE_ENABLE_SIGNUP` fehlt (gehostet: als Umgebungsvariable)
 - URL ist nicht genau `https://ycyqdqmiawhzzrduxupe.supabase.co` (anderes Projekt, `http://`, ähnliche Hosts)
-- URL zeigt auf das alte Live-Projekt
+- URL zeigt auf Staging
 - Key ist geheim (`sb_secret_…`, `service_role`) oder kein `sb_publishable_…`-Key
 - `VITE_ENABLE_SIGNUP` ist weder `true` noch `false`
 - `vite build` ohne Modus `public`/`staging`
 
-Nach dem Bauen (Vite-Plugin `verifyPublicBundle`): Der erzeugte JavaScript-Code muss den freigegebenen Host
-enthalten und darf weder das alte Live-Projekt noch einen geheimen Key noch das STAGING-Kennzeichen enthalten.
+Nach dem Bauen (Vite-Plugin `verifyBundle`): Der erzeugte JavaScript-Code muss den freigegebenen Host
+enthalten und darf weder Staging noch einen geheimen Key noch das STAGING-Kennzeichen enthalten.
 Im Build-Log stehen nur Host und Quelle, nie der Key.
 
 ## Passwort vergessen
@@ -85,18 +80,18 @@ damit Neuladen den Ablauf nicht abbricht.
 
 - Authentication → URL Configuration → **Site URL** = Produktions-URL.
 - **Redirect URLs**: `<Produktions-URL>/reset-password`, `<Produktions-URL>/login` (Registrierungs-Bestätigung),
-  für lokale Tests `http://localhost:5173/reset-password`; Preview-URLs nur bewusst.
+  Test- und Preview-URLs nur im separaten Staging-Projekt zulassen.
 - Eigener **SMTP**-Versand (der eingebaute Versand ist stark begrenzt) und Vorlage „Reset Password“ auf Connect/ED.
 - **Mindestlänge für Passwörter** auf 8 (die App prüft 8; der Server erlaubt standardmäßig weniger).
 
 ## Beim Hoster nötig
 
-- Build-Befehl `npm run build` (Standard), Ausgabe `dist`.
+- Auf Vercel `npm run build:vercel`, Ausgabe `dist`.
 - Die drei Umgebungsvariablen oben (sonst bricht der Build ab).
 - SPA-Fallback: alle App-Pfade (auch `/reset-password`, `/forgot-password`) auf `index.html`, Assets ausgenommen.
 - HTTPS.
 
-## Bestätigungslink auf der Vercel-Website (Fehlerkorrektur 2026-11-14)
+## Historisches Prüfprotokoll zum Bestätigungslink auf der Vercel-Website (Fehlerkorrektur 2026-11-14)
 
 Die Website ist unter `https://connected-neon.vercel.app` erreichbar. Die lesende Prüfung
 am 2026-11-14 ergab zwei getrennte Fehler: Supabase leitete auch bei ausdrücklich angefordertem
@@ -121,7 +116,7 @@ Der aktive Deployment-Commit ist ungeklärt.
 1. In Vercel unter **Deployments** das aktive Production-Deployment für diese Domain öffnen.
    Domain-Zuordnung, Git-Quelle und Commit mit dem gewünschten Stand vergleichen.
 2. Unter **Settings** prüfen, ob das Root Directory den Ordner mit `vercel.json` und
-   `package.json` auswählt. Build Command ist `npm run build`, Output Directory ist `dist`.
+   `package.json` auswählt. Aktueller Build Command ist `npm run build:vercel`, Output Directory ist `dist`.
    Bei einem Upload nur des Build-Ordners prüfen, ob die Rewrite-Regel übernommen wurde.
 3. Den geprüften Stand zunächst als Preview testen. Alle sechs Pfade müssen direkt HTTP 200
    und die App-HTML liefern. Erst nach Freigabe für Produktion übernehmen und dort erneut prüfen.

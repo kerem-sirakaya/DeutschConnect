@@ -1,3 +1,4 @@
+import { liveRefresh } from '../lib/liveRefresh.js';
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { supabase } from '../lib/supabaseClient.js';
 import { useActivity } from './ActivityContext.jsx';
@@ -23,21 +24,22 @@ export function LiveProvider({ installed, children }) {
     let channel;
     let delay = 1500;
     const pending = new Set();
+    let deferred;
     function flush() {
       timer = null;
       if (!active || document.hidden) return;
       // Chat revocations cannot wait for an unrelated write to finish.
       listeners.forEach(fn => fn(pending));
-      if (pending.has('groups') || pending.has('activity') || pending.has('all')) {
-        if (latest.current?.busy) {
-          pending.clear();
-          pending.add('activity');
-          timer = setTimeout(flush, 500);
-          return;
-        }
-        latest.current?.refresh();
-      }
+      const next = liveRefresh(pending, deferred);
       pending.clear();
+      if (!next) return;
+      if (latest.current?.busy) {
+        deferred = next;
+        timer = setTimeout(flush, 500);
+        return;
+      }
+      deferred = null;
+      latest.current?.refreshLive(next);
     }
     function queue(kind = 'all') {
       if (!active) return;
@@ -55,7 +57,7 @@ export function LiveProvider({ installed, children }) {
       current.on('postgres_changes', {
         event: '*', schema: 'public', table: 'dc_live', filter: 'account=eq.' + account,
       }, ({ new: row }) => {
-        if (current === channel && row?.account === account) queue(row.kind);
+        if (active && current === channel && row?.account === account) queue(row.kind);
       }).subscribe(status => {
         if (!active || current !== channel) return;
         const live = status === 'SUBSCRIBED';
